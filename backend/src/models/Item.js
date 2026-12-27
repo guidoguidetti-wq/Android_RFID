@@ -30,26 +30,24 @@ class Item {
       tid = null,
       placeId = null,
       zoneId = null,
-      productId = null,
-      nfcUid = null
+      productId = null
     } = itemData;
 
     const result = await pool.query(
       `INSERT INTO "Items" (
         item_id, tid, date_creation, date_lastseen,
-        place_last, zone_last, item_product_id, nfc_uid
+        place_last, zone_last, item_product_id
       )
-      VALUES ($1, $2, NOW(), NOW(), $3, $4, $5, $6)
+      VALUES ($1, $2, NOW(), NOW(), $3, $4, $5)
       ON CONFLICT (item_id)
       DO UPDATE SET
         date_lastseen = NOW(),
         place_last = COALESCE($3, "Items".place_last),
         zone_last = COALESCE($4, "Items".zone_last),
         tid = COALESCE($2, "Items".tid),
-        item_product_id = COALESCE($5, "Items".item_product_id),
-        nfc_uid = COALESCE($6, "Items".nfc_uid)
+        item_product_id = COALESCE($5, "Items".item_product_id)
       RETURNING *`,
-      [epc, tid, placeId, zoneId, productId, nfcUid]
+      [epc, tid, placeId, zoneId, productId]
     );
     return result.rows[0];
   }
@@ -66,8 +64,8 @@ class Item {
   // Create new item from scan (for mode_b - unregistered EPCs)
   static async createFromScan(epc, placeId, zoneId) {
     const result = await pool.query(
-      `INSERT INTO "Items" (item_id, tid, date_creation, date_lastseen, place_last, zone_last, item_product_id, nfc_uid)
-       VALUES ($1, '', NOW(), NOW(), $2, $3, '', '')
+      `INSERT INTO "Items" (item_id, tid, date_creation, date_lastseen, place_last, zone_last, item_product_id)
+       VALUES ($1, '', NOW(), NOW(), $2, $3, '')
        ON CONFLICT (item_id) DO UPDATE SET date_lastseen = NOW()
        RETURNING *`,
       [epc, placeId, zoneId]

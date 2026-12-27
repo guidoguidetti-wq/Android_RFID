@@ -122,8 +122,7 @@ exports.upsertItem = async (req, res) => {
     tid = null,
     placeId = null,
     zoneId = null,
-    productId = null,
-    nfcUid = null
+    productId = null
   } = req.body;
 
   if (!epc) {
@@ -136,8 +135,7 @@ exports.upsertItem = async (req, res) => {
       tid,
       placeId,
       zoneId,
-      productId,
-      nfcUid
+      productId
     });
 
     res.json(item);
