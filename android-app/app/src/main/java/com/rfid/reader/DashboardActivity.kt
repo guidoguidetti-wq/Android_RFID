@@ -75,6 +75,11 @@ class DashboardActivity : AppCompatActivity() {
             startActivity(intent)
         }
 
+        // Encoding Scan
+        binding.btnEncodingScan.setOnClickListener {
+            startActivity(Intent(this, EncodingScanActivity::class.java))
+        }
+
         // Letture
         binding.btnTransfers.setOnClickListener {
             android.util.Log.d(TAG, "Navigating to LettureActivity")

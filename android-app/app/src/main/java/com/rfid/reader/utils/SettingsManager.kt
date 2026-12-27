@@ -32,12 +32,20 @@ class SettingsManager(context: Context) {
         private const val KEY_FILTER_FLD03_ENABLED = "filter_fld03_enabled"
         private const val KEY_FILTER_FLDD01_ENABLED = "filter_fldd01_enabled"
 
+        // Impostazioni per singola funzione
+        const val FUNCTION_TAG_INFO = "tag_info"
+        const val FUNCTION_ENCODING_SCAN = "encoding_scan"
+        private const val KEY_ENCODING_AUTO = "encoding_scan_auto_encode"
+        const val MIN_POWER = 10
+        const val MAX_POWER = 300
+        const val POWER_STEP = 5
+
         // Default values
         const val DEFAULT_TAG_MODE = "mode_c" // All tags
         const val DEFAULT_POWER = 270
         const val DEFAULT_MIN_RSSI = -70
         const val DEFAULT_BEEP_VOLUME = "medium" // low, medium, high
-        const val DEFAULT_BACKEND_URL = "http://192.168.0.55:3000/"
+        const val DEFAULT_BACKEND_URL = "https://android-rfid-murex.vercel.app/"
         const val DEFAULT_BATCH_DELAY_MS = 300L
         const val DEFAULT_TAG_INFO_DELAY_MS = 100L
     }
@@ -49,6 +57,15 @@ class SettingsManager(context: Context) {
     // Reader Power
     fun getReaderPower(): Int = prefs.getInt(KEY_READER_POWER, DEFAULT_POWER)
     fun setReaderPower(power: Int) = prefs.edit().putInt(KEY_READER_POWER, power).apply()
+
+    // Potenza per singola funzione: finché non viene impostata vale quella globale
+    fun getFunctionPower(function: String): Int = prefs.getInt("reader_power_$function", getReaderPower())
+    fun setFunctionPower(function: String, power: Int) =
+        prefs.edit().putInt("reader_power_$function", power.coerceIn(MIN_POWER, MAX_POWER)).apply()
+
+    // Encoding Scan: registrazione automatica del tag letto
+    fun isAutoEncode(): Boolean = prefs.getBoolean(KEY_ENCODING_AUTO, true)
+    fun setAutoEncode(enabled: Boolean) = prefs.edit().putBoolean(KEY_ENCODING_AUTO, enabled).apply()
 
     // Min RSSI
     fun getMinRssi(): Int = prefs.getInt(KEY_MIN_RSSI, DEFAULT_MIN_RSSI)

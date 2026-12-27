@@ -64,43 +64,53 @@ exports.createFromScan = async (req, res) => {
     return res.status(400).json({ error: 'chk_code and items array are required' });
   }
 
+  let client;
   try {
+    // Transazione: se un inserimento fallisce non resta una checklist vuota
+    client = await pool.connect();
+    await client.query('BEGIN');
+
     // Recupera place di default dal primo utente
-    const userResult = await pool.query('SELECT usr_def_place FROM users LIMIT 1');
+    const userResult = await client.query('SELECT usr_def_place FROM users LIMIT 1');
     const chk_place = userResult.rows[0]?.usr_def_place || null;
 
     // Inserisce la checklist
-    const chkResult = await pool.query(
+    const chkResult = await client.query(
       `INSERT INTO checklist (chk_code, chk_place, chk_zone, chk_notes, chk_creationdate)
        VALUES ($1, $2, $3, $4, CURRENT_DATE) RETURNING chk_id`,
       [chk_code, chk_place, chk_zone || null, chk_notes || null]
     );
     const chk_id = chkResult.rows[0].chk_id;
 
-    // Inserisce un record per ogni EPC in checklist_products_items
+    // Inserisce un record per ogni EPC in checklist_items
     for (const item of items) {
-      await pool.query(
-        `INSERT INTO checklist_products_items (cki_chk_id, cki_product_id, cki_epc)
-         VALUES ($1, $2, $3)`,
-        [chk_id, item.product_id || null, item.epc]
+      await client.query(
+        `INSERT INTO checklist_items
+           (ckp_chl_id, ckp_epc_id, ckp_qta, ckp_qta_exp, ckp_qta_unexp, ckp_qta_missing)
+         VALUES ($1, $2, 1, 0, 0, 0)`,
+        [chk_id, item.epc]
       );
     }
 
     // Raggruppa per product_id e inserisce in checklist_products
+    // (i tag senza prodotto restano solo in checklist_items: non sono confrontabili per SKU)
     const productGroups = {};
     for (const item of items) {
-      const pid = item.product_id || null;
-      const key = pid || '__NONE__';
-      productGroups[key] = { pid, count: (productGroups[key]?.count || 0) + 1 };
+      const pid = item.product_id;
+      if (!pid) continue;
+      productGroups[pid] = { pid, count: (productGroups[pid]?.count || 0) + 1 };
     }
 
     for (const { pid, count } of Object.values(productGroups)) {
-      await pool.query(
-        `INSERT INTO checklist_products (ckp_chk_id, ckp_product_id, ckp_qta)
-         VALUES ($1, $2, $3)`,
+      await client.query(
+        `INSERT INTO checklist_products
+           (ckp_chl_id, ckp_product_id, ckp_qta, ckp_qta_exp, ckp_qta_unexp, ckp_qta_missing)
+         VALUES ($1, $2, $3, 0, 0, 0)`,
         [chk_id, pid, count]
       );
     }
+
+    await client.query('COMMIT');
 
     res.json({
       success: true,
@@ -109,8 +119,11 @@ exports.createFromScan = async (req, res) => {
       products_count: Object.keys(productGroups).length
     });
   } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Error creating checklist from scan:', error);
     res.status(500).json({ error: 'Failed to create checklist', details: error.message });
+  } finally {
+    if (client) client.release();
   }
 };
 

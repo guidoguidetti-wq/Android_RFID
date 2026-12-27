@@ -173,6 +173,22 @@
             android:exported="false"
             android:screenOrientation="portrait" />
 
+        <!-- Impostazioni per singola funzione (Tag Info, Encoding) -->
+        <activity
+            android:name=".FunctionSettingsActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:label="Settings" />
+
+        <!-- Encoding Scan -->
+        <activity
+            android:name=".EncodingScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:keepScreenOn="true"
+            android:windowSoftInputMode="stateHidden|adjustPan"
+            android:label="Encoding Scan" />
+
         <!-- Letture -->
         <activity
             android:name=".LettureActivity"

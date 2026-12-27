@@ -21,6 +21,11 @@ class RFIDManager private constructor(private val context: Context) {
     private val beepHelper = BeepHelper.getInstance(context)
 
     private var pollingJob: kotlinx.coroutines.Job? = null
+
+    // Potenza richiesta dalla funzione attiva e ultima potenza applicata al reader
+    private val powerLock = Any()
+    @Volatile private var targetPower: Int = settingsManager.getReaderPower()
+    private var appliedPower: Int? = null
     private val scope = kotlinx.coroutines.CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
     private val _connectionState = MutableStateFlow(ConnectionState.DISCONNECTED)
@@ -95,12 +100,17 @@ class RFIDManager private constructor(private val context: Context) {
         }
     }
 
-    suspend fun connectToReader(readerDevice: ReaderDevice? = null) = withContext(Dispatchers.IO) {
+    /**
+     * @param power potenza specifica della funzione chiamante; null = potenza globale dei Settings
+     */
+    suspend fun connectToReader(readerDevice: ReaderDevice? = null, power: Int? = null) = withContext(Dispatchers.IO) {
+        targetPower = power ?: settingsManager.getReaderPower()
         try {
             // Verifica se già connesso MA reinizializza sempre gli event handlers
             if (_connectionState.value == ConnectionState.CONNECTED && rfidReader?.isConnected == true) {
                 Log.d(TAG, "Reader already connected, reinstalling event handlers...")
                 setupEventHandlers() // ✅ REINSTALLA SEMPRE gli handler
+                applyTransmitPower()
                 return@withContext
             }
 
@@ -175,17 +185,47 @@ class RFIDManager private constructor(private val context: Context) {
         }
     }
 
+    /** Cambia la potenza; se il reader è già connesso ha effetto subito. Chiamare fuori dal main thread. */
+    fun setTransmitPower(power: Int) {
+        targetPower = power
+        applyTransmitPower()
+    }
+
+    private fun applyTransmitPower() {
+        synchronized(powerLock) {
+            val reader = rfidReader ?: return
+            if (!reader.isConnected || appliedPower == targetPower) return
+            // L'antenna non è configurabile durante un inventory: lo sospende e lo riavvia
+            val wasReading = pollingJob?.isActive == true
+            if (wasReading) stopInventory()
+            try {
+                writeAntennaPower(reader)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error applying antenna power", e)
+            }
+            if (wasReading) startInventory()
+        }
+    }
+
+    private fun writeAntennaPower(reader: RFIDReader) {
+        val power = targetPower
+        val antennaConfig = reader.Config.Antennas.getAntennaRfConfig(1)
+        antennaConfig.setTransmitPowerIndex(power)
+        antennaConfig.setrfModeTableIndex(0)
+        reader.Config.Antennas.setAntennaRfConfig(1, antennaConfig)
+        appliedPower = power
+        Log.d(TAG, "Antenna power set to: $power")
+    }
+
     private fun configureReader() {
         rfidReader?.let { reader ->
             try {
                 val config = reader.Config
                 // Antenna
-                val antennaConfig = config.Antennas.getAntennaRfConfig(1)
-                val power = settingsManager.getReaderPower()
-                antennaConfig.setTransmitPowerIndex(power)
-                antennaConfig.setrfModeTableIndex(0)
-                config.Antennas.setAntennaRfConfig(1, antennaConfig)
-                Log.d(TAG, "Antenna power set to: $power")
+                synchronized(powerLock) {
+                    appliedPower = null
+                    writeAntennaPower(reader)
+                }
 
                 // Singulation (Session S0 per Geiger)
                 val singulationControl = config.Antennas.getSingulationControl(1)

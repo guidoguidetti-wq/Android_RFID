@@ -15,6 +15,7 @@ class SessionManager(context: Context) {
         private const val KEY_USERNAME = "username"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_USER_PLACE = "user_place"
+        private const val KEY_USER_ZONE = "user_zone"
         private const val KEY_USER_ROLE = "user_role"
         private const val KEY_PLACE_NAME = "place_name"
         private const val KEY_PLACE_TYPE = "place_type"
@@ -28,6 +29,7 @@ class SessionManager(context: Context) {
         username: String,
         userName: String,
         userPlace: String,
+        userZone: String?,
         placeName: String? = null,
         placeType: String? = null,
         userRole: String = "operator"
@@ -36,6 +38,7 @@ class SessionManager(context: Context) {
             putString(KEY_USERNAME, username)
             putString(KEY_USER_NAME, userName)
             putString(KEY_USER_PLACE, userPlace)
+            putString(KEY_USER_ZONE, userZone)
             putString(KEY_USER_ROLE, userRole)
             putString(KEY_PLACE_NAME, placeName)
             putString(KEY_PLACE_TYPE, placeType)
@@ -64,6 +67,11 @@ class SessionManager(context: Context) {
      * Ottieni place predefinito dell'utente
      */
     fun getUserPlace(): String? = prefs.getString(KEY_USER_PLACE, null)
+
+    /**
+     * Ottieni zona predefinita dell'utente (usr_def_zone)
+     */
+    fun getUserZone(): String? = prefs.getString(KEY_USER_ZONE, null)
 
     /**
      * Ottieni ruolo utente

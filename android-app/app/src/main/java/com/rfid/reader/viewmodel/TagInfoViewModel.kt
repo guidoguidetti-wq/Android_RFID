@@ -11,6 +11,7 @@ import com.rfid.reader.network.RetrofitClient
 import com.rfid.reader.rfid.RFIDManager
 import com.rfid.reader.utils.BeepHelper
 import com.rfid.reader.utils.SettingsManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -287,8 +288,15 @@ class TagInfoViewModel(application: Application) : AndroidViewModel(application)
         _readerStatus.value = "Connecting..."
         viewModelScope.launch {
             kotlinx.coroutines.delay(100)
-            rfidManager.connectToReader()
+            rfidManager.connectToReader(power = tagInfoPower())
         }
+    }
+
+    private fun tagInfoPower() = settingsManager.getFunctionPower(SettingsManager.FUNCTION_TAG_INFO)
+
+    /** Applica al reader la potenza impostata per Tag Info (es. al ritorno dai settings) */
+    fun applyPower() {
+        viewModelScope.launch(Dispatchers.IO) { rfidManager.setTransmitPower(tagInfoPower()) }
     }
 
     fun disconnectReader() {

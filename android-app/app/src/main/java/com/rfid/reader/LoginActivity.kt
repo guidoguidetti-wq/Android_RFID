@@ -84,6 +84,7 @@ class LoginActivity : AppCompatActivity() {
                         username = user.user_id,
                         userName = user.user_name ?: user.user_id,
                         userPlace = user.usr_def_place,
+                        userZone = user.usr_def_zone,
                         placeName = placeDetails?.place_name,
                         placeType = placeDetails?.place_type,
                         userRole = user.user_role ?: "operator"

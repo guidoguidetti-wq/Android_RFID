@@ -116,6 +116,7 @@ data class UserResponse(
     val user_name: String?,
     val user_role: String?,
     val usr_def_place: String,
+    val usr_def_zone: String?,
     val place_details: PlaceDetails?
 )
 
@@ -277,6 +278,15 @@ data class CreateChecklistFromScanRequest(val chk_code: String, val chk_notes: S
 data class CreateChecklistFromScanResponse(val success: Boolean, val chk_id: Int?, val items_count: Int?, val products_count: Int?)
 
 data class MovementCountItem(val epc: String, val count: Int)
+
+// Encoding: associa un EPC a un prodotto in Items
+// (placeId/zoneId null = il backend non modifica la posizione di un item esistente)
+data class UpsertItemRequest(
+    val epc: String,
+    val productId: String,
+    val placeId: String? = null,
+    val zoneId: String? = null
+)
 
 // Transfer Models
 data class TransferRequest(val place_id: String, val zone_id: String, val epcs: List<String>, val mov_ref: String? = null, val mov_user: String? = null)
@@ -498,6 +508,9 @@ interface ApiService {
 
     @GET("api/items/{epc}")
     suspend fun getItemByEpc(@Path("epc") epc: String): Response<ItemResponse>
+
+    @POST("api/items")
+    suspend fun upsertItem(@Body request: UpsertItemRequest): Response<ItemResponse>
 
     @GET("api/items/{epc}/history")
     suspend fun getItemHistory(@Path("epc") epc: String): Response<List<ItemHistoryResponse>>

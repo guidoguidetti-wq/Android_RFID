@@ -12,12 +12,12 @@ exports.createLog = async (req, res) => {
     if (!logText) return res.status(400).json({ error: 'logText required' });
 
     const logId       = crypto.randomUUID();
-    const logDatetime = new Date().toISOString();
+    const logTimestamp = new Date().toISOString();
     const logUser     = userId || 'unknown';
 
     await pool.query(
-      `INSERT INTO log (log_id, log_datetime, log_user, log_text) VALUES ($1, $2, $3, $4)`,
-      [logId, logDatetime, logUser, logText]
+      `INSERT INTO log (log_id, log_timestamp, log_user, log_text) VALUES ($1, $2, $3, $4)`,
+      [logId, logTimestamp, logUser, logText]
     );
 
     console.log(`[LOG] user=${logUser} → ${logText}`);

@@ -51,6 +51,7 @@ class User {
       user_name: user.usr_name,
       user_role: 'operator',
       usr_def_place: user.usr_def_place ? String(user.usr_def_place) : null,
+      usr_def_zone: user.usr_def_zone ? String(user.usr_def_zone) : null,
       place_details: {
         place_id: user.place_id,
         place_name: user.place_name,

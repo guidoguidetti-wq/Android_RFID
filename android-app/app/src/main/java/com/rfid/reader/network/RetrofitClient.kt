@@ -2,6 +2,7 @@ package com.rfid.reader.network
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.rfid.reader.utils.SettingsManager
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -9,8 +10,8 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 object RetrofitClient {
-    // Default URL - usato se non configurato nelle SharedPreferences
-    private const val DEFAULT_BASE_URL = "https://android-rfid-murex.vercel.app/"
+    // Default URL - usato se non configurato nelle SharedPreferences (unica definizione in SettingsManager)
+    private const val DEFAULT_BASE_URL = SettingsManager.DEFAULT_BACKEND_URL
     private const val PREFS_NAME = "RFIDSettings"
     private const val KEY_BACKEND_URL = "backend_url"
 

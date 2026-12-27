@@ -12,6 +12,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import com.rfid.reader.databinding.ActivityTagInfoBinding
+import com.rfid.reader.utils.SettingsManager
 import com.rfid.reader.viewmodel.TagInfoViewModel
 
 class TagInfoActivity : AppCompatActivity() {
@@ -128,7 +129,7 @@ class TagInfoActivity : AppCompatActivity() {
         }
 
         binding.btnSettings.setOnClickListener {
-            startActivity(Intent(this, InventorySettingsActivity::class.java))
+            startActivity(FunctionSettingsActivity.intent(this, SettingsManager.FUNCTION_TAG_INFO))
         }
 
         binding.btnClear.setOnClickListener {
@@ -138,6 +139,11 @@ class TagInfoActivity : AppCompatActivity() {
         binding.btnOperations.setOnClickListener {
             startActivity(Intent(this, TagInfoOperationsActivity::class.java))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.applyPower()
     }
 
     override fun onDestroy() {
