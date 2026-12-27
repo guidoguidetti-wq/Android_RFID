@@ -26,6 +26,7 @@ const inventoriesRoutes = require('./routes/inventories');
 const checklistRoutes = require('./routes/checklist');
 const lettureRoutes = require('./routes/letture');
 const logRoutes     = require('./routes/log');
+const encodingRoutes = require('./routes/encoding');
 
 app.use('/api/rfid', rfidRoutes);
 app.use('/api/items', itemsRoutes);
@@ -37,6 +38,7 @@ app.use('/api/inventories', inventoriesRoutes);
 app.use('/api/checklist', checklistRoutes);
 app.use('/api/letture', lettureRoutes);
 app.use('/api/log',     logRoutes);
+app.use('/api/encoding', encodingRoutes);
 
 // Health check
 app.get('/health', (req, res) => {

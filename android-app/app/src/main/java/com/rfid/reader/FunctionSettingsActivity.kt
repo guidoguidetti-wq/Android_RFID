@@ -19,10 +19,14 @@ class FunctionSettingsActivity : AppCompatActivity() {
 
         val settings = SettingsManager(this)
         val function = intent.getStringExtra(EXTRA_FUNCTION) ?: SettingsManager.FUNCTION_TAG_INFO
-        val isEncodingScan = function == SettingsManager.FUNCTION_ENCODING_SCAN
+        val isEncoding = function != SettingsManager.FUNCTION_TAG_INFO
 
         binding.btnBack.setOnClickListener { finish() }
-        binding.tvTitle.text = if (isEncodingScan) "Encoding Scan Settings" else "Tag Info Settings"
+        binding.tvTitle.text = when (function) {
+            SettingsManager.FUNCTION_ENCODING_SCAN -> "Encoding Scan Settings"
+            SettingsManager.FUNCTION_ENCODING_WRITE -> "Encoding Write Settings"
+            else -> "Tag Info Settings"
+        }
 
         val min = SettingsManager.MIN_POWER
         val step = SettingsManager.POWER_STEP
@@ -43,9 +47,9 @@ class FunctionSettingsActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar) {}
         })
 
-        binding.layoutAutoEncode.visibility = if (isEncodingScan) View.VISIBLE else View.GONE
-        binding.switchAutoEncode.isChecked = settings.isAutoEncode()
-        binding.switchAutoEncode.setOnCheckedChangeListener { _, checked -> settings.setAutoEncode(checked) }
+        binding.layoutAutoEncode.visibility = if (isEncoding) View.VISIBLE else View.GONE
+        binding.switchAutoEncode.isChecked = settings.isAutoEncode(function)
+        binding.switchAutoEncode.setOnCheckedChangeListener { _, checked -> settings.setAutoEncode(function, checked) }
     }
 
     companion object {

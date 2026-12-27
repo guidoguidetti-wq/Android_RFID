@@ -35,7 +35,7 @@ class SettingsManager(context: Context) {
         // Impostazioni per singola funzione
         const val FUNCTION_TAG_INFO = "tag_info"
         const val FUNCTION_ENCODING_SCAN = "encoding_scan"
-        private const val KEY_ENCODING_AUTO = "encoding_scan_auto_encode"
+        const val FUNCTION_ENCODING_WRITE = "encoding_write"
         const val MIN_POWER = 10
         const val MAX_POWER = 300
         const val POWER_STEP = 5
@@ -63,9 +63,10 @@ class SettingsManager(context: Context) {
     fun setFunctionPower(function: String, power: Int) =
         prefs.edit().putInt("reader_power_$function", power.coerceIn(MIN_POWER, MAX_POWER)).apply()
 
-    // Encoding Scan: registrazione automatica del tag letto
-    fun isAutoEncode(): Boolean = prefs.getBoolean(KEY_ENCODING_AUTO, true)
-    fun setAutoEncode(enabled: Boolean) = prefs.edit().putBoolean(KEY_ENCODING_AUTO, enabled).apply()
+    // Encoding Scan / Write: elaborazione automatica del tag letto
+    fun isAutoEncode(function: String): Boolean = prefs.getBoolean("${function}_auto_encode", true)
+    fun setAutoEncode(function: String, enabled: Boolean) =
+        prefs.edit().putBoolean("${function}_auto_encode", enabled).apply()
 
     // Min RSSI
     fun getMinRssi(): Int = prefs.getInt(KEY_MIN_RSSI, DEFAULT_MIN_RSSI)

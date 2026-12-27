@@ -14,14 +14,16 @@ enum class EpcStatus {
     EXISTING,     // già presente in Items
     CHECK_ERROR,  // verifica non riuscita: non va mai trattato come nuovo
     SAVED,        // registrato in questa sessione
-    SAVE_ERROR
+    SAVE_ERROR,
+    WRITE_ERROR   // scrittura del tag non eseguita o non confermata
 }
 
 data class EpcEntry(
     val epc: String,
     val status: EpcStatus = EpcStatus.PENDING,
     val productId: String? = null,
-    val productDescription: String? = null
+    val productDescription: String? = null,
+    val detail: String? = null
 )
 
 /** Luogo e zona assegnati ai nuovi item */
@@ -82,11 +84,17 @@ class EncodingService(private val api: ApiService) {
     /**
      * Associa gli EPC al prodotto; ogni EPC riporta il proprio esito (SAVED o SAVE_ERROR).
      * @param location posizione da assegnare; null = lascia invariata quella dell'item esistente
+     * @param tid TID del chip, se noto (solo per il salvataggio di un singolo EPC)
      */
-    suspend fun save(epcs: Collection<String>, product: ProductResponse, location: ItemLocation?): List<EpcEntry> =
+    suspend fun save(
+        epcs: Collection<String>,
+        product: ProductResponse,
+        location: ItemLocation?,
+        tid: String? = null
+    ): List<EpcEntry> =
         inParallel(epcs) { epc ->
             val saved = try {
-                val response = api.upsertItem(UpsertItemRequest(epc, product.product_id, location?.placeId, location?.zoneId))
+                val response = api.upsertItem(UpsertItemRequest(epc, product.product_id, location?.placeId, location?.zoneId, tid))
                 response.isSuccessful && response.body()?.item_product_id == product.product_id
             } catch (e: CancellationException) {
                 throw e

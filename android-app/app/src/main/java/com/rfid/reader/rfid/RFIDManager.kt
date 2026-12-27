@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.util.Log
+import com.rfid.reader.encoding.TagMemory
 import com.rfid.reader.utils.BeepHelper
 import com.rfid.reader.utils.SettingsManager
 import com.zebra.rfid.api3.*
@@ -13,7 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class RFIDManager private constructor(private val context: Context) {
+class RFIDManager private constructor(private val context: Context) : TagMemory {
     private var readers: Readers? = null
     private var rfidReader: RFIDReader? = null
     private var currentEventsListener: RfidEventsListener? = null
@@ -53,6 +54,9 @@ class RFIDManager private constructor(private val context: Context) {
 
     companion object {
         private const val TAG = "RFIDManager"
+        private const val ACCESS_ATTEMPTS = 3
+        private const val ACCESS_RETRY_MS = 100L
+        private const val PC_96_BIT = "3000"
         
         @Volatile
         private var INSTANCE: RFIDManager? = null
@@ -189,6 +193,70 @@ class RFIDManager private constructor(private val context: Context) {
     fun setTransmitPower(power: Int) {
         targetPower = power
         applyTransmitPower()
+    }
+
+    val readerName: String?
+        get() = rfidReader?.hostName
+
+    /** Assegna il grilletto al lettore barcode (true) o alla lettura RFID (false). Bloccante. */
+    fun setBarcodeTrigger(barcode: Boolean) {
+        val reader = rfidReader?.takeIf { it.isConnected } ?: return
+        try {
+            val mode = if (barcode) ENUM_TRIGGER_MODE.BARCODE_MODE else ENUM_TRIGGER_MODE.RFID_MODE
+            reader.Config.setTriggerMode(mode, true)
+            Log.d(TAG, "Trigger mode set to $mode")
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not set trigger mode", e)
+        }
+    }
+
+    // ---- Accesso alla memoria del tag (inventory fermo) ----
+
+    override fun readTid(epc: String): String? {
+        val reader = rfidReader ?: return null
+        for (attempt in 1..ACCESS_ATTEMPTS) {
+            try {
+                val params = TagAccess().ReadAccessParams()
+                params.accessPassword = 0
+                params.memoryBank = MEMORY_BANK.MEMORY_BANK_TID
+                params.offset = 0
+                params.count = 6 // word: TID a 96 bit
+                val tid = reader.Actions.TagAccess.readWait(epc, params, null)?.memoryBankData
+                if (!tid.isNullOrBlank()) return tid.trim().uppercase()
+            } catch (e: Exception) {
+                Log.w(TAG, "Read TID of $epc, attempt $attempt: ${describe(e)}")
+            }
+            Thread.sleep(ACCESS_RETRY_MS)
+        }
+        return null
+    }
+
+    override fun writeEpc(currentEpc: String, newEpc: String) {
+        val reader = rfidReader ?: return
+        // Se l'EPC attuale non è a 96 bit va aggiornata anche la lunghezza nel PC (word 1)
+        val sameLength = currentEpc.length == newEpc.length
+        val data = if (sameLength) newEpc else PC_96_BIT + newEpc
+        try {
+            val params = TagAccess().WriteAccessParams()
+            params.accessPassword = 0
+            params.memoryBank = MEMORY_BANK.MEMORY_BANK_EPC
+            params.offset = if (sameLength) 2 else 1
+            params.setWriteData(data)
+            params.writeDataLength = data.length / 4
+            params.writeRetries = ACCESS_ATTEMPTS
+            // Ultimo parametro: individua il tag tramite TID, perché l'EPC cambia durante la scrittura
+            reader.Actions.TagAccess.writeWait(currentEpc, params, null, null, true, true)
+            Log.d(TAG, "EPC written: $currentEpc -> $newEpc")
+        } catch (e: Exception) {
+            // Esito incerto: decide la rilettura del tag fatta dal chiamante
+            Log.w(TAG, "Write EPC $currentEpc -> $newEpc: ${describe(e)}")
+        }
+    }
+
+    private fun describe(e: Exception): String = when (e) {
+        is OperationFailureException -> "${e.results} ${e.statusDescription} ${e.vendorMessage}"
+        is InvalidUsageException -> "${e.info} ${e.vendorMessage}"
+        else -> e.toString()
     }
 
     private fun applyTransmitPower() {

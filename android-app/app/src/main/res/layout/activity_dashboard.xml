@@ -66,14 +66,18 @@
             android:layout_marginTop="4dp" />
     </LinearLayout>
 
-    <!-- Grid 2x3 menu buttons -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+    <!-- Grid 2x4 menu buttons -->
     <GridLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:columnCount="2"
-        android:rowCount="3"
-        android:padding="16dp"
-        android:layout_marginTop="16dp">
+        android:rowCount="4"
+        android:padding="16dp">
 
         <!-- Locate Tag -->
         <androidx.cardview.widget.CardView
@@ -277,12 +281,42 @@
                     android:layout_marginTop="5dp" />
             </LinearLayout>
         </androidx.cardview.widget.CardView>
-    </GridLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        <!-- Encoding Write -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/btnEncodingWrite"
+            android:layout_width="0dp"
+            android:layout_height="107dp"
+            android:layout_columnWeight="1"
+            android:layout_margin="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?android:attr/selectableItemBackground"
+            app:cardCornerRadius="8dp"
+            app:cardElevation="4dp">
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:background="#FFFFFF">
+                <TextView
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:text="✍"
+                    android:textSize="43sp"
+                    android:gravity="center" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Encoding Write"
+                    android:textSize="11sp"
+                    android:textColor="#000000"
+                    android:layout_marginTop="5dp" />
+            </LinearLayout>
+        </androidx.cardview.widget.CardView>
+    </GridLayout>
+    </ScrollView>
 
     <TextView
         android:id="@+id/tvVersion"

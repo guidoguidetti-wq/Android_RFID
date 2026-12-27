@@ -285,8 +285,11 @@ data class UpsertItemRequest(
     val epc: String,
     val productId: String,
     val placeId: String? = null,
-    val zoneId: String? = null
+    val zoneId: String? = null,
+    val tid: String? = null
 )
+
+data class SgtinConfigResponse(val company_prefix: String?, val company_prefix_length: Int?)
 
 // Transfer Models
 data class TransferRequest(val place_id: String, val zone_id: String, val epcs: List<String>, val mov_ref: String? = null, val mov_user: String? = null)
@@ -508,6 +511,9 @@ interface ApiService {
 
     @GET("api/items/{epc}")
     suspend fun getItemByEpc(@Path("epc") epc: String): Response<ItemResponse>
+
+    @GET("api/encoding/sgtin")
+    suspend fun getSgtinConfig(@Query("username") username: String): Response<SgtinConfigResponse>
 
     @POST("api/items")
     suspend fun upsertItem(@Body request: UpsertItemRequest): Response<ItemResponse>

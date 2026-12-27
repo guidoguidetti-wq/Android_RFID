@@ -77,7 +77,12 @@ class DashboardActivity : AppCompatActivity() {
 
         // Encoding Scan
         binding.btnEncodingScan.setOnClickListener {
-            startActivity(Intent(this, EncodingScanActivity::class.java))
+            startActivity(EncodingScanActivity.intent(this, writeMode = false))
+        }
+
+        // Encoding Write
+        binding.btnEncodingWrite.setOnClickListener {
+            startActivity(EncodingScanActivity.intent(this, writeMode = true))
         }
 
         // Letture

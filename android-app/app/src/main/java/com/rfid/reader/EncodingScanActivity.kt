@@ -1,6 +1,7 @@
 package com.rfid.reader
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -32,10 +33,12 @@ import com.rfid.reader.viewmodel.EncodingScanViewModel
 import com.rfid.reader.viewmodel.EncodingScanViewModel.MessageType
 import kotlinx.coroutines.launch
 
+/** Schermata comune a Encoding Scan ed Encoding Write (vedi [intent]). */
 class EncodingScanActivity : AppCompatActivity() {
     private lateinit var binding: ActivityEncodingScanBinding
     private lateinit var viewModel: EncodingScanViewModel
     private val adapter = EpcAdapter()
+    private val writeMode by lazy { intent.getBooleanExtra(EncodingScanViewModel.EXTRA_WRITE_MODE, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,10 +46,13 @@ class EncodingScanActivity : AppCompatActivity() {
         setContentView(binding.root)
         viewModel = ViewModelProvider(this)[EncodingScanViewModel::class.java]
 
+        title = if (writeMode) "Encoding Write" else "Encoding Scan"
+        binding.tvTitle.text = title
         binding.rvEpcs.layoutManager = LinearLayoutManager(this)
         binding.rvEpcs.adapter = adapter
         setupListeners()
         viewModel.ui.observe(this) { render(it) }
+        lifecycleScope.launch { viewModel.barcodes.collect { onProductCode(it) } }
 
         val missing = requiredPermissions().filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
@@ -56,9 +62,9 @@ class EncodingScanActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        binding.btnBack.setOnClickListener { finish() }
+        binding.btnBack.setOnClickListener { close() }
         binding.btnSettings.setOnClickListener {
-            startActivity(FunctionSettingsActivity.intent(this, SettingsManager.FUNCTION_ENCODING_SCAN))
+            startActivity(FunctionSettingsActivity.intent(this, if (writeMode) SettingsManager.FUNCTION_ENCODING_WRITE else SettingsManager.FUNCTION_ENCODING_SCAN))
         }
         binding.etProductCode.doAfterTextChanged { viewModel.onCodeEdited(it?.toString().orEmpty()) }
         binding.etProductCode.setOnEditorActionListener { _, _, event ->
@@ -75,11 +81,27 @@ class EncodingScanActivity : AppCompatActivity() {
                 .setBarcodeImageEnabled(false)
                 .initiateScan()
         }
+        binding.btnReaderBarcode.setOnClickListener { viewModel.scanBarcode() }
         binding.btnStart.setOnClickListener { viewModel.start() }
         binding.btnStop.setOnClickListener { viewModel.stop() }
         binding.btnClear.setOnClickListener { viewModel.clear() }
         binding.btnConfirm.setOnClickListener { confirmSave() }
     }
+
+    private fun onProductCode(code: String) {
+        binding.etProductCode.setText(code.trim())
+        searchProduct()
+    }
+
+    /** Durante una registrazione non si esce: il tag potrebbe restare scritto ma non registrato. */
+    private fun close() {
+        if (viewModel.ui.value?.busy == true)
+            Toast.makeText(this, "Operazione in corso, attendi", Toast.LENGTH_SHORT).show()
+        else finish()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() = close()
 
     private fun searchProduct() {
         getSystemService(InputMethodManager::class.java)
@@ -92,6 +114,13 @@ class EncodingScanActivity : AppCompatActivity() {
         binding.etProductCode.isEnabled = idle
         binding.btnSearchProduct.isEnabled = idle
         binding.btnScanBarcode.isEnabled = idle
+        binding.btnReaderBarcode.isEnabled = idle
+        binding.btnReaderBarcode.visibility = if (ui.scannerAvailable) View.VISIBLE else View.GONE
+        binding.btnSettings.isEnabled = !ui.busy
+
+        binding.tvEncoding.visibility = if (ui.writeMode) View.VISIBLE else View.GONE
+        binding.tvEncoding.text = ui.encodingError ?: "SGTIN-96 • Azienda: ${ui.companyPrefix}"
+        binding.tvEncoding.setTextColor(Color.parseColor(if (ui.encodingError == null) GREY else RED))
 
         val product = ui.product
         binding.tvProduct.text = if (product != null)
@@ -124,7 +153,8 @@ class EncodingScanActivity : AppCompatActivity() {
         binding.btnStart.isEnabled = ui.canStart
         binding.btnStop.isEnabled = ui.scanning
         binding.btnClear.isEnabled = !ui.busy && ui.entries.isNotEmpty()
-        binding.btnConfirm.isEnabled = !ui.busy && product != null && location != null && ui.entries.isNotEmpty()
+        binding.btnConfirm.isEnabled = !ui.busy && product != null && location != null &&
+            ui.encodingError == null && ui.entries.isNotEmpty()
 
         binding.tvReaderStatus.text = when (ui.connection) {
             ConnectionState.CONNECTED -> "Reader Connected"
@@ -143,7 +173,8 @@ class EncodingScanActivity : AppCompatActivity() {
             val text = buildString {
                 append("Prodotto: ${plan.product.product_id} — ${plan.product.fldd01.orEmpty()}\n")
                 append("Luogo: ${plan.location.placeId} • Zona: ${plan.location.zoneId}\n\n")
-                append("Nuovi da registrare: ${plan.newCount}")
+                append(if (writeMode) "Tag da scrivere e registrare: ${plan.newCount}" else "Nuovi da registrare: ${plan.newCount}")
+                if (writeMode && plan.newCount > 0) append("\nL'EPC attuale sul tag verrà sostituito.")
                 if (plan.sameProductCount > 0) append("\nGià su questo prodotto: ${plan.sameProductCount}")
                 if (plan.otherProductCount > 0) append("\nGià registrati su altro prodotto: ${plan.otherProductCount}")
                 if (plan.errorCount > 0) append("\nNon verificati (esclusi): ${plan.errorCount}")
@@ -153,11 +184,15 @@ class EncodingScanActivity : AppCompatActivity() {
                 .setMessage(text)
                 .setNegativeButton("Annulla", null)
             if (plan.newCount > 0) {
-                dialog.setPositiveButton(if (plan.otherProductCount > 0) "Solo nuovi" else "Registra") { _, _ ->
+                dialog.setPositiveButton(when {
+                    writeMode -> "Scrivi"
+                    plan.otherProductCount > 0 -> "Solo nuovi"
+                    else -> "Registra"
+                }) { _, _ ->
                     viewModel.save(plan, reassign = false)
                 }
             }
-            if (plan.otherProductCount > 0) {
+            if (plan.otherProductCount > 0 && !writeMode) {
                 dialog.setNeutralButton("Riassocia anche esistenti") { _, _ -> viewModel.save(plan, reassign = true) }
             }
             dialog.show()
@@ -170,8 +205,7 @@ class EncodingScanActivity : AppCompatActivity() {
         if (result == null) {
             super.onActivityResult(requestCode, resultCode, data)
         } else if (result.contents != null) {
-            binding.etProductCode.setText(result.contents.trim())
-            searchProduct()
+            onProductCode(result.contents)
         }
     }
 
@@ -237,7 +271,8 @@ class EncodingScanActivity : AppCompatActivity() {
                 EpcStatus.EXISTING -> "Già registrato: ${productText ?: "nessun prodotto associato"}" to ORANGE
                 EpcStatus.CHECK_ERROR -> "Verifica non riuscita" to RED
                 EpcStatus.SAVED -> "Registrato: $productText" to GREEN
-                EpcStatus.SAVE_ERROR -> "Registrazione non riuscita" to RED
+                EpcStatus.SAVE_ERROR -> (item.detail ?: "Registrazione non riuscita") to RED
+                EpcStatus.WRITE_ERROR -> (item.detail ?: "Scrittura non riuscita") to RED
             }
             holder.binding.tvEpc.text = item.epc
             holder.binding.tvStatus.text = text
@@ -245,12 +280,16 @@ class EncodingScanActivity : AppCompatActivity() {
         }
     }
 
-    private companion object {
-        const val PERMISSION_REQUEST_CODE = 100
-        const val GREEN = "#388E3C"
-        const val ORANGE = "#E65100"
-        const val RED = "#D32F2F"
-        const val BLUE = "#1976D2"
-        const val GREY = "#666666"
+    companion object {
+        private const val PERMISSION_REQUEST_CODE = 100
+        private const val GREEN = "#388E3C"
+        private const val ORANGE = "#E65100"
+        private const val RED = "#D32F2F"
+        private const val BLUE = "#1976D2"
+        private const val GREY = "#666666"
+
+        fun intent(context: Context, writeMode: Boolean): Intent =
+            Intent(context, EncodingScanActivity::class.java)
+                .putExtra(EncodingScanViewModel.EXTRA_WRITE_MODE, writeMode)
     }
 }
