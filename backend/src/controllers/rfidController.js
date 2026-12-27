@@ -164,18 +164,18 @@ exports.transfer = async (req, res) => {
   }
 
   try {
-    const placeCheck = await pool.query('SELECT place_id FROM "Places" WHERE place_id = $1', [place_id]);
+    const placeCheck = await pool.query('SELECT place_id FROM places WHERE place_id = $1', [place_id]);
     if (placeCheck.rowCount === 0) {
       return res.status(400).json({ error: `Place "${place_id}" non trovato` });
     }
-    const zoneCheck = await pool.query('SELECT zone_id FROM "Zones" WHERE zone_id = $1', [zone_id]);
+    const zoneCheck = await pool.query('SELECT zone_id FROM zones WHERE zone_id = $1', [zone_id]);
     if (zoneCheck.rowCount === 0) {
       return res.status(400).json({ error: `Zone "${zone_id}" non trovata` });
     }
 
     for (const epc of epcs) {
       await pool.query(
-        `INSERT INTO "Items" (item_id, place_last, zone_last, date_lastseen, date_creation)
+        `INSERT INTO items (item_id, place_last, zone_last, date_lastseen, date_creation)
          VALUES ($1, $2, $3, NOW(), NOW())
          ON CONFLICT (item_id) DO UPDATE SET
            place_last = $2,
@@ -184,7 +184,7 @@ exports.transfer = async (req, res) => {
         [epc, place_id, zone_id]
       );
       await pool.query(
-        `INSERT INTO "Movements" (mov_epc, mov_dest_place, mov_dest_zone, mov_timestamp, mov_reader, mov_ref, mov_user)
+        `INSERT INTO movements (mov_epc, mov_dest_place, mov_dest_zone, mov_timestamp, mov_reader, mov_ref, mov_user)
          VALUES ($1, $2, $3, NOW(), 'TagInfo-Transfer', $4, $5)`,
         [epc, place_id, zone_id, mov_ref, mov_user]
       );

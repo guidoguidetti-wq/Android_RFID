@@ -13,7 +13,7 @@
 - Reader must be connected before scan features work (connect from TagInfo or other scan screens)
 
 ## Key Patterns
-- Table names are PascalCase in DB → must be quoted in SQL: `"Items"`, `"Movements"`
+- Table names are lowercase since 2026-12-27 → unquoted in SQL: `items`, `movements` (old quoted names are temporary compatibility views)
 - viewModelScope uses Dispatchers.Main; Retrofit calls suspend on Main, run on IO internally
 - `isFlushing` flag in TagInfoViewModel prevents debounceJob cancellation mid-fetch
 

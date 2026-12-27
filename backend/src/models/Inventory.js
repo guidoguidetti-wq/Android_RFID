@@ -46,7 +46,7 @@ class Inventory {
          p.place_name,
          (SELECT COUNT(*) FROM "inventory_items" WHERE inventory_id = i.inv_id) as items_count
        FROM "inventories" i
-       LEFT JOIN "Places" p ON i.inv_place_id = p.place_id
+       LEFT JOIN places p ON i.inv_place_id = p.place_id
        WHERE i.inv_user = $1
        ORDER BY i.inv_start_date DESC`,
       [userId]

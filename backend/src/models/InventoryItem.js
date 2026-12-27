@@ -71,7 +71,7 @@ class InventoryItem {
          i.item_product_id,
          i.date_lastseen
        FROM "inventory_items" ii
-       LEFT JOIN "Items" i ON ii.int_epc = i.item_id
+       LEFT JOIN items i ON ii.int_epc = i.item_id
        WHERE ii.int_inv_id = $1
        ORDER BY ii.int_id DESC`,
       [inventoryId]
@@ -140,7 +140,7 @@ class InventoryItem {
          NULL as first_scan,
          NULL as last_scan
        FROM "inventory_items" ii
-       LEFT JOIN "Items" i ON ii.int_epc = i.item_id
+       LEFT JOIN items i ON ii.int_epc = i.item_id
        WHERE ii.int_inv_id = $1`,
       [inventoryId]
     );
@@ -156,8 +156,8 @@ class InventoryItem {
     const result = await pool.query(
       `SELECT i.place_last, p.place_name, COUNT(*) as count
        FROM "inventory_items" ii
-       LEFT JOIN "Items" i ON ii.int_epc = i.item_id
-       LEFT JOIN "Places" p ON i.place_last = p.place_id
+       LEFT JOIN items i ON ii.int_epc = i.item_id
+       LEFT JOIN places p ON i.place_last = p.place_id
        WHERE ii.int_inv_id = $1
        GROUP BY i.place_last, p.place_name
        ORDER BY count DESC`,
@@ -175,8 +175,8 @@ class InventoryItem {
     const result = await pool.query(
       `SELECT i.zone_last, z.zone_name, COUNT(*) as count
        FROM "inventory_items" ii
-       LEFT JOIN "Items" i ON ii.int_epc = i.item_id
-       LEFT JOIN "Zones" z ON i.zone_last = z.zone_id
+       LEFT JOIN items i ON ii.int_epc = i.item_id
+       LEFT JOIN zones z ON i.zone_last = z.zone_id
        WHERE ii.int_inv_id = $1
        GROUP BY i.zone_last, z.zone_name
        ORDER BY count DESC`,

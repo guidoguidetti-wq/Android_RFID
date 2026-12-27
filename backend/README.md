@@ -77,7 +77,7 @@ READER_ID=RFD8500-DEFAULT
 - `Zones` - Zone logiche (3 rows: ING, STK, TST)
 - `Products` - Anagrafica prodotti (16 rows)
 
-**IMPORTANTE**: Nomi tabelle in PascalCase, quotare nelle query: `"Items"`, `"Movements"`, ecc.
+**IMPORTANTE**: Nomi tabelle in minuscolo, senza virgolette: `items`, `movements`, ecc.
 
 ## Example Requests
 

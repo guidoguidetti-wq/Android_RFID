@@ -189,7 +189,7 @@ vercel logs
 
 ### Tabelle Principali
 
-**Items** (83 rows): EPC censiti
+**items** (83 rows): EPC censiti
 - `item_id` (PK): VARCHAR(50) - EPC del tag RFID
 - `tid`: VARCHAR(50) - TID (Tag Identifier) del chip
 - `date_creation`: TIMESTAMP - Data prima registrazione
@@ -197,9 +197,8 @@ vercel logs
 - `place_last`: VARCHAR(50) - Ultimo luogo fisico (FK -> Places)
 - `zone_last`: VARCHAR(50) - Ultima zona logica (FK -> Zones)
 - `item_product_id`: VARCHAR(50) - Prodotto associato (FK -> Products)
-- `nfc_uid`: TEXT - UID NFC se presente
 
-**Movements** (639+ rows): Storico completo letture RFID
+**movements** (639+ rows): Storico completo letture RFID
 - `mov_id` (PK): INTEGER - ID movimento (auto-increment)
 - `mov_epc`: VARCHAR(50) - EPC letto
 - `mov_dest_place`: VARCHAR(50) - Luogo di destinazione
@@ -217,22 +216,22 @@ vercel logs
 - `mov_antenna`: INTEGER - Antenna utilizzata
 - `mov_mref_id`: INTEGER - FK a movements_reference (opzionale)
 
-**Places** (5 rows): Luoghi fisici
+**places** (5 rows): Luoghi fisici
 - `place_id` (PK): VARCHAR(50) - Es: "WHS" (Warehouse), "EV1" (Event)
 - `place_name`: TEXT - Nome del luogo
 - `place_type`: VARCHAR(50) - Tipologia luogo
 
-**Zones** (3 rows): Zone logiche
+**zones** (3 rows): Zone logiche
 - `zone_id` (PK): VARCHAR(50) - Es: "ING" (Entrata), "STK" (Stock), "TST" (Test)
 - `zone_name`: TEXT - Nome zona
 - `zone_type`: VARCHAR(50) - Tipologia zona
 
-**Products** (1674 rows): Anagrafica prodotti
+**products** (1674 rows): Anagrafica prodotti
 - `product_id` (PK): VARCHAR
 - `fld01-fld10`: TEXT - Campi dati generici
 - `fldd01-fldd10`: TEXT - Campi dati descrittivi
 
-**Products_labels** (5 rows): Metadati campi prodotti
+**products_labels** (5 rows): Metadati campi prodotti
 - `label_id` (PK): INTEGER - ID auto-increment
 - `field_name`: VARCHAR - Nome campo (es. "fld01", "fld02", "fld03", "fldd01")
 - `label_text`: VARCHAR - Label visualizzata (es. "Style", "Color", "Size")
@@ -317,13 +316,13 @@ vercel logs
 - `wo_rif`: VARCHAR(20) - Riferimento
 - `wo_printed`: INTEGER (default: 0) - Flag stampato
 
-**work_orders_old** (0 rows): Ordini di lavoro archiviati
+**notused_work_orders_old** (non utilizzata): Ordini di lavoro archiviati
 - `wo_rif` (PK): VARCHAR - Riferimento
 - `wo_sku`: VARCHAR - SKU (FK -> Products.product_id)
 - `wo_qta`: INTEGER (default: 0) - Quantità
 - `wo_printed`: INTEGER (default: 0) - Flag stampato
 
-**NOTA IMPORTANTE**: I nomi delle tabelle usano PascalCase ("Items", "Movements", ecc.) o lowercase ("checklist", "users", ecc.) - verificare con `inspect_db.js`. Le tabelle PascalCase devono essere quotate nelle query: `"Items"`, `"Movements"`, ecc.
+**NOTA IMPORTANTE**: Dal 27/12/2026 tutte le tabelle hanno nomi minuscoli (`items`, `movements`, `places`, `zones`, `products`, `products_labels`, `people`) e vanno scritti **senza virgolette**. I vecchi nomi `"Items"`, `"Movements"`, ecc. esistono solo come viste di compatibilità temporanee: non usarli. Dettagli in `C:\_RFID\DATA_BASE\DB_UNIFORMAZIONE.md`.
 
 ## Architecture & Key Files
 
@@ -367,7 +366,7 @@ backend/src/
 **Models Pattern**:
 - Metodi statici per query al database
 - Uso di `pool.query()` con parametrized queries (protezione SQL injection)
-- Quote table names: `"Items"`, `"Movements"` (PascalCase)
+- Nomi tabelle minuscoli e senza virgolette: `items`, `movements`, ecc.
 
 ### Android Architecture
 
@@ -511,14 +510,14 @@ File: `android-app/app/src/main/AndroidManifest.xml`
 4. Testa con curl o Postman
 5. Aggiungi corrispondente metodo in `ApiService.kt` (Android)
 
-### Querying Database con Table Names PascalCase
+### Querying Database: nomi tabelle minuscoli
 
 ```javascript
-// CORRETTO - Quote table names
-const result = await pool.query('SELECT * FROM "Items" WHERE item_id = $1', [epc]);
-
-// SBAGLIATO - Case insensitive fallisce
+// CORRETTO - minuscolo, senza virgolette
 const result = await pool.query('SELECT * FROM items WHERE item_id = $1', [epc]);
+
+// SBAGLIATO - usa la vista di compatibilità, che verrà eliminata
+const result = await pool.query('SELECT * FROM "Items" WHERE item_id = $1', [epc]);
 ```
 
 ### Debugging RFID Issues
@@ -540,7 +539,7 @@ const result = await pool.query('SELECT * FROM items WHERE item_id = $1', [epc])
 **Database**:
 - Verifica dati inseriti con `cd backend && node inspect_db.js`
 - Query diretta: `PGPASSWORD='npg_BCdrof7vEPy1' psql -h ep-plain-frog-agqkflif-pooler.c-2.eu-central-1.aws.neon.tech -p 5432 -U neondb_owner -d rfid_db`
-- Check integrity: `SELECT COUNT(*) FROM "Movements"`
+- Check integrity: `SELECT COUNT(*) FROM movements`
 - Verifica Places/Zones esistono prima di scannerizzare
 
 ## Zebra RFD8500 Specifics
@@ -567,7 +566,7 @@ const result = await pool.query('SELECT * FROM items WHERE item_id = $1', [epc])
 **Database**:
 - Database è **remoto e condiviso** - non fare test invasivi
 - Usa sempre parametrized queries per evitare SQL injection
-- Quote table names: `"Items"`, `"Movements"`, ecc.
+- Nomi tabelle minuscoli e senza virgolette: `items`, `movements`, ecc.
 - Items.item_id è l'EPC (non auto-increment)
 - Movements.mov_id è auto-increment
 

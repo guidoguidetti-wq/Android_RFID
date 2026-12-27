@@ -142,7 +142,7 @@ exports.batchScan = async (req, res) => {
 
     // 2. Dati Items per gli EPCs
     const itemsRes = await pool.query(
-      `SELECT item_id, item_product_id FROM "Items" WHERE item_id = ANY($1)`,
+      `SELECT item_id, item_product_id FROM items WHERE item_id = ANY($1)`,
       [epcsToProcess]
     );
     const itemsMap = new Map();
@@ -316,8 +316,8 @@ exports.getItems = async (req, res) => {
          i.item_product_id AS product_id,
          p.fld01, p.fld02, p.fld03, p.fldd01
        FROM "inventory_items_temp" t
-       LEFT JOIN "Items"    i ON t.int_epc = i.item_id
-       LEFT JOIN "Products" p ON i.item_product_id = p.product_id
+       LEFT JOIN items    i ON t.int_epc = i.item_id
+       LEFT JOIN products p ON i.item_product_id = p.product_id
        WHERE t.int_id = $1
        ORDER BY t.inv_lost DESC, t.inv_unexpected DESC, t.int_epc`,
       [userId]
@@ -434,13 +434,13 @@ exports.commitSession = async (req, res) => {
         epc, destPlaceId, destZoneId, now, userId, reader, riferimento || null, note || null
       ]);
       await pool.query(
-        `INSERT INTO "Movements"
+        `INSERT INTO movements
            (mov_epc, mov_dest_place, mov_dest_zone, mov_timestamp, mov_user, mov_reader, mov_ref, mov_notes)
          VALUES ${movVals}`,
         movParams
       );
       await pool.query(
-        `UPDATE "Items" SET place_last = $1, zone_last = $2, date_lastseen = $3
+        `UPDATE items SET place_last = $1, zone_last = $2, date_lastseen = $3
          WHERE item_id = ANY($4)`,
         [destPlaceId, destZoneId, now, epcs]
       );
@@ -452,12 +452,12 @@ exports.commitSession = async (req, res) => {
       }).join(', ');
       const movParams = epcs.flatMap(epc => [epc, now, userId, reader, note || null]);
       await pool.query(
-        `INSERT INTO "Movements" (mov_epc, mov_timestamp, mov_user, mov_reader, mov_notes)
+        `INSERT INTO movements (mov_epc, mov_timestamp, mov_user, mov_reader, mov_notes)
          VALUES ${movVals}`,
         movParams
       );
       await pool.query(
-        `UPDATE "Items" SET date_lastseen = $1 WHERE item_id = ANY($2)`,
+        `UPDATE items SET date_lastseen = $1 WHERE item_id = ANY($2)`,
         [now, epcs]
       );
     }

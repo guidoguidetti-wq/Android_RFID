@@ -25,7 +25,7 @@ class User {
     const result = await pool.query(
       `SELECT u.*, p.place_id, p.place_name, p.place_type
        FROM "users" u
-       LEFT JOIN "Places" p ON u.usr_def_place = p.place_id
+       LEFT JOIN places p ON u.usr_def_place = p.place_id
        WHERE u.usr_name = $1`,
       [username]
     );

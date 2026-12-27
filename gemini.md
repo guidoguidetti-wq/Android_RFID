@@ -70,7 +70,7 @@ cd android-app
 
 ### Tabelle Principali
 
-**Items** (33 rows): EPC censiti
+**items** (33 rows): EPC censiti
 - `item_id` (PK): VARCHAR(50) - EPC del tag RFID
 - `tid`: VARCHAR(50) - TID (Tag Identifier) del chip
 - `date_creation`: TIMESTAMP - Data prima registrazione
@@ -78,9 +78,8 @@ cd android-app
 - `place_last`: VARCHAR(50) - Ultimo luogo fisico (FK -> Places)
 - `zone_last`: VARCHAR(50) - Ultima zona logica (FK -> Zones)
 - `item_product_id`: VARCHAR(50) - Prodotto associato (FK -> Products)
-- `nfc_uid`: TEXT - UID NFC se presente
 
-**Movements** (352+ rows): Storico completo letture RFID
+**movements** (352+ rows): Storico completo letture RFID
 - `mov_id` (PK): INTEGER - ID movimento (auto-increment)
 - `mov_epc`: VARCHAR(50) - EPC letto
 - `mov_dest_place`: VARCHAR(50) - Luogo di destinazione
@@ -97,22 +96,22 @@ cd android-app
 - `mov_antpw1-4`: INTEGER - Potenza antenna 1-4
 - `mov_antenna`: INTEGER - Antenna utilizzata
 
-**Places** (2 rows): Luoghi fisici
+**places** (2 rows): Luoghi fisici
 - `place_id` (PK): VARCHAR(50) - Es: "WHS" (Warehouse), "EV1" (Event)
 - `place_name`: TEXT - Nome del luogo
 - `place_type`: VARCHAR(50) - Tipologia luogo
 
-**Zones** (3 rows): Zone logiche
+**zones** (3 rows): Zone logiche
 - `zone_id` (PK): VARCHAR(50) - Es: "ING" (Entrata), "STK" (Stock), "TST" (Test)
 - `zone_name`: TEXT - Nome zona
 - `zone_type`: VARCHAR(50) - Tipologia zona
 
-**Products** (16 rows): Anagrafica prodotti
+**products** (16 rows): Anagrafica prodotti
 - `product_id` (PK): VARCHAR
 - `fld01-fld10`: TEXT - Campi dati generici
 - `fldd01-fldd10`: TEXT - Campi dati descrittivi
 
-**Products_labels** (2 rows): Metadati campi prodotti
+**products_labels** (2 rows): Metadati campi prodotti
 - `pr_fld` (PK): VARCHAR - Nome campo (es. "fld01")
 - `pr_lab`: VARCHAR - Label visualizzata
 - `pr_des`: TEXT - Descrizione campo
@@ -126,7 +125,7 @@ cd android-app
 - `image`: TEXT
 - `permission`: INTEGER (default: 0)
 
-**NOTA IMPORTANTE**: I nomi delle tabelle usano PascalCase ("Items", "Movements", ecc.) quindi devono essere quotati nelle query: `"Items"`, `"Movements"`, ecc.
+**NOTA IMPORTANTE**: Dal 27/12/2026 tutte le tabelle hanno nomi minuscoli (`items`, `movements`, `places`, `zones`, `products`, `products_labels`, `people`) e vanno scritti **senza virgolette**. I vecchi nomi `"Items"`, `"Movements"`, ecc. esistono solo come viste di compatibilità temporanee: non usarli. Dettagli in `C:\_RFID\DATA_BASE\DB_UNIFORMAZIONE.md`.
 
 ## Architecture & Key Files
 
@@ -170,7 +169,7 @@ backend/src/
 **Models Pattern**:
 - Metodi statici per query al database
 - Uso di `pool.query()` con parametrized queries (protezione SQL injection)
-- Quote table names: `"Items"`, `"Movements"` (PascalCase)
+- Nomi tabelle minuscoli e senza virgolette: `items`, `movements`, ecc.
 
 ### Android Architecture
 
@@ -313,14 +312,14 @@ File: `android-app/app/src/main/AndroidManifest.xml`
 4. Testa con curl o Postman
 5. Aggiungi corrispondente metodo in `ApiService.kt` (Android)
 
-### Querying Database con Table Names PascalCase
+### Querying Database: nomi tabelle minuscoli
 
 ```javascript
-// CORRETTO - Quote table names
-const result = await pool.query('SELECT * FROM "Items" WHERE item_id = $1', [epc]);
-
-// SBAGLIATO - Case insensitive fallisce
+// CORRETTO - minuscolo, senza virgolette
 const result = await pool.query('SELECT * FROM items WHERE item_id = $1', [epc]);
+
+// SBAGLIATO - usa la vista di compatibilità, che verrà eliminata
+const result = await pool.query('SELECT * FROM "Items" WHERE item_id = $1', [epc]);
 ```
 
 ### Debugging RFID Issues
@@ -342,7 +341,7 @@ const result = await pool.query('SELECT * FROM items WHERE item_id = $1', [epc])
 **Database**:
 - Verifica dati inseriti con `cd backend && node inspect_db.js`
 - Query diretta: `PGPASSWORD='iniAD16Z77oS' psql -h 57.129.5.234 -p 5432 -U rfidmanager -d rfid_db`
-- Check integrity: `SELECT COUNT(*) FROM "Movements"`
+- Check integrity: `SELECT COUNT(*) FROM movements`
 - Verifica Places/Zones esistono prima di scannerizzare
 
 ## Zebra RFD8500 Specifics
@@ -369,7 +368,7 @@ const result = await pool.query('SELECT * FROM items WHERE item_id = $1', [epc])
 **Database**:
 - Database è **remoto e condiviso** - non fare test invasivi
 - Usa sempre parametrized queries per evitare SQL injection
-- Quote table names: `"Items"`, `"Movements"`, ecc.
+- Nomi tabelle minuscoli e senza virgolette: `items`, `movements`, ecc.
 - Items.item_id è l'EPC (non auto-increment)
 - Movements.mov_id è auto-increment
 

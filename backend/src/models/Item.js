@@ -4,7 +4,7 @@ class Item {
   // Get item by EPC
   static async findByEpc(epc) {
     const result = await pool.query(
-      'SELECT * FROM "Items" WHERE item_id = $1',
+      'SELECT * FROM items WHERE item_id = $1',
       [epc]
     );
     return result.rows[0];
@@ -14,8 +14,8 @@ class Item {
   static async findAll(limit = 100, offset = 0) {
     const result = await pool.query(
       `SELECT i.*, p.fld01 as product_name
-       FROM "Items" i
-       LEFT JOIN "Products" p ON i.item_product_id = p.product_id
+       FROM items i
+       LEFT JOIN products p ON i.item_product_id = p.product_id
        ORDER BY i.date_lastseen DESC NULLS LAST
        LIMIT $1 OFFSET $2`,
       [limit, offset]
@@ -34,7 +34,7 @@ class Item {
     } = itemData;
 
     const result = await pool.query(
-      `INSERT INTO "Items" (
+      `INSERT INTO items (
         item_id, tid, date_creation, date_lastseen,
         place_last, zone_last, item_product_id
       )
@@ -42,10 +42,10 @@ class Item {
       ON CONFLICT (item_id)
       DO UPDATE SET
         date_lastseen = NOW(),
-        place_last = COALESCE($3, "Items".place_last),
-        zone_last = COALESCE($4, "Items".zone_last),
-        tid = COALESCE($2, "Items".tid),
-        item_product_id = COALESCE($5, "Items".item_product_id)
+        place_last = COALESCE($3, items.place_last),
+        zone_last = COALESCE($4, items.zone_last),
+        tid = COALESCE($2, items.tid),
+        item_product_id = COALESCE($5, items.item_product_id)
       RETURNING *`,
       [epc, tid, placeId, zoneId, productId]
     );
@@ -55,7 +55,7 @@ class Item {
   // Check if item exists by EPC
   static async existsByEpc(epc) {
     const result = await pool.query(
-      'SELECT EXISTS(SELECT 1 FROM "Items" WHERE item_id = $1) as exists',
+      'SELECT EXISTS(SELECT 1 FROM items WHERE item_id = $1) as exists',
       [epc]
     );
     return result.rows[0].exists;
@@ -64,7 +64,7 @@ class Item {
   // Create new item from scan (for mode_b - unregistered EPCs)
   static async createFromScan(epc, placeId, zoneId) {
     const result = await pool.query(
-      `INSERT INTO "Items" (item_id, tid, date_creation, date_lastseen, place_last, zone_last, item_product_id)
+      `INSERT INTO items (item_id, tid, date_creation, date_lastseen, place_last, zone_last, item_product_id)
        VALUES ($1, '', NOW(), NOW(), $2, $3, '')
        ON CONFLICT (item_id) DO UPDATE SET date_lastseen = NOW()
        RETURNING *`,
@@ -76,7 +76,7 @@ class Item {
   // Get items by place
   static async findByPlace(placeId) {
     const result = await pool.query(
-      'SELECT * FROM "Items" WHERE place_last = $1 ORDER BY date_lastseen DESC',
+      'SELECT * FROM items WHERE place_last = $1 ORDER BY date_lastseen DESC',
       [placeId]
     );
     return result.rows;
@@ -85,7 +85,7 @@ class Item {
   // Get items by zone
   static async findByZone(zoneId) {
     const result = await pool.query(
-      'SELECT * FROM "Items" WHERE zone_last = $1 ORDER BY date_lastseen DESC',
+      'SELECT * FROM items WHERE zone_last = $1 ORDER BY date_lastseen DESC',
       [zoneId]
     );
     return result.rows;
@@ -94,7 +94,7 @@ class Item {
   // Get items by product
   static async findByProduct(productId) {
     const result = await pool.query(
-      'SELECT * FROM "Items" WHERE item_product_id = $1 ORDER BY date_lastseen DESC',
+      'SELECT * FROM items WHERE item_product_id = $1 ORDER BY date_lastseen DESC',
       [productId]
     );
     return result.rows;
@@ -117,8 +117,8 @@ class Item {
 
       const query = `
         SELECT COUNT(*) as count
-        FROM "Items" i
-        INNER JOIN "Products" p ON i.item_product_id = p.product_id
+        FROM items i
+        INNER JOIN products p ON i.item_product_id = p.product_id
         WHERE i.item_id = $1 AND ${filterConditions}
       `;
 

@@ -135,7 +135,7 @@ class ChecklistProduct {
         COUNT(CASE WHEN ii.inv_expected = true THEN 1 END) as current_exp,
         COUNT(CASE WHEN ii.inv_unexpected = true THEN 1 END) as current_unexp
        FROM checklist_products cp
-       LEFT JOIN "Items" i ON i.item_product_id = cp.ckp_product_id
+       LEFT JOIN items i ON i.item_product_id = cp.ckp_product_id
        LEFT JOIN "inventory_items" ii ON ii.int_epc = i.item_id AND ii.int_inv_id = $2
        WHERE cp.ckp_chl_id = $1
        GROUP BY cp.ckp_product_id, cp.ckp_qta`,

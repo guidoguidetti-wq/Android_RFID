@@ -4,7 +4,7 @@ class Zone {
   // Get all zones
   static async findAll() {
     const result = await pool.query(
-      'SELECT * FROM "Zones" ORDER BY zone_name'
+      'SELECT * FROM zones ORDER BY zone_name'
     );
     return result.rows;
   }
@@ -12,7 +12,7 @@ class Zone {
   // Get zone by ID
   static async findById(zoneId) {
     const result = await pool.query(
-      'SELECT * FROM "Zones" WHERE zone_id = $1',
+      'SELECT * FROM zones WHERE zone_id = $1',
       [zoneId]
     );
     return result.rows[0];
@@ -22,7 +22,7 @@ class Zone {
   static async create(zoneData) {
     const { zoneId, zoneName, zoneType } = zoneData;
     const result = await pool.query(
-      `INSERT INTO "Zones" (zone_id, zone_name, zone_type)
+      `INSERT INTO zones (zone_id, zone_name, zone_type)
        VALUES ($1, $2, $3)
        RETURNING *`,
       [zoneId, zoneName, zoneType]
@@ -34,7 +34,7 @@ class Zone {
   static async update(zoneId, zoneData) {
     const { zoneName, zoneType } = zoneData;
     const result = await pool.query(
-      `UPDATE "Zones"
+      `UPDATE zones
        SET zone_name = COALESCE($2, zone_name),
            zone_type = COALESCE($3, zone_type)
        WHERE zone_id = $1
@@ -47,7 +47,7 @@ class Zone {
   // Delete zone
   static async delete(zoneId) {
     const result = await pool.query(
-      'DELETE FROM "Zones" WHERE zone_id = $1 RETURNING *',
+      'DELETE FROM zones WHERE zone_id = $1 RETURNING *',
       [zoneId]
     );
     return result.rows[0];

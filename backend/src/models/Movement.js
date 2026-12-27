@@ -23,7 +23,7 @@ class Movement {
     } = movementData;
 
     const result = await pool.query(
-      `INSERT INTO "Movements" (
+      `INSERT INTO movements (
         mov_epc, mov_dest_place, mov_dest_zone, mov_timestamp,
         mov_readscount, mov_rssiavg, mov_user,
         mov_reader, mov_readerpw, mov_notes, mov_ref,
@@ -46,9 +46,9 @@ class Movement {
       `SELECT m.*,
         p.place_name,
         z.zone_name
-       FROM "Movements" m
-       LEFT JOIN "Places" p ON m.mov_dest_place = p.place_id
-       LEFT JOIN "Zones" z ON m.mov_dest_zone = z.zone_id
+       FROM movements m
+       LEFT JOIN places p ON m.mov_dest_place = p.place_id
+       LEFT JOIN zones z ON m.mov_dest_zone = z.zone_id
        WHERE m.mov_epc = $1
        ORDER BY m.mov_timestamp DESC
        LIMIT $2`,
@@ -64,9 +64,9 @@ class Movement {
         p.place_name,
         z.zone_name,
         m.mov_ref as reference_desc
-       FROM "Movements" m
-       LEFT JOIN "Places" p ON m.mov_dest_place = p.place_id
-       LEFT JOIN "Zones" z ON m.mov_dest_zone = z.zone_id
+       FROM movements m
+       LEFT JOIN places p ON m.mov_dest_place = p.place_id
+       LEFT JOIN zones z ON m.mov_dest_zone = z.zone_id
        WHERE m.mov_epc = $1
        ORDER BY m.mov_timestamp DESC
        LIMIT $2`,
@@ -82,10 +82,10 @@ class Movement {
         i.item_product_id,
         p.place_name,
         z.zone_name
-       FROM "Movements" m
-       LEFT JOIN "Items" i ON m.mov_epc = i.item_id
-       LEFT JOIN "Places" p ON m.mov_dest_place = p.place_id
-       LEFT JOIN "Zones" z ON m.mov_dest_zone = z.zone_id
+       FROM movements m
+       LEFT JOIN items i ON m.mov_epc = i.item_id
+       LEFT JOIN places p ON m.mov_dest_place = p.place_id
+       LEFT JOIN zones z ON m.mov_dest_zone = z.zone_id
        ORDER BY m.mov_timestamp DESC
        LIMIT $1 OFFSET $2`,
       [limit, offset]
@@ -96,7 +96,7 @@ class Movement {
   // Get movements by place
   static async findByPlace(placeId, limit = 100) {
     const result = await pool.query(
-      `SELECT * FROM "Movements"
+      `SELECT * FROM movements
        WHERE mov_dest_place = $1
        ORDER BY mov_timestamp DESC
        LIMIT $2`,
@@ -108,7 +108,7 @@ class Movement {
   // Get movements by zone
   static async findByZone(zoneId, limit = 100) {
     const result = await pool.query(
-      `SELECT * FROM "Movements"
+      `SELECT * FROM movements
        WHERE mov_dest_zone = $1
        ORDER BY mov_timestamp DESC
        LIMIT $2`,
@@ -120,7 +120,7 @@ class Movement {
   // Count movements by EPC
   static async countByEpc(epc) {
     const result = await pool.query(
-      'SELECT COUNT(*) as count FROM "Movements" WHERE mov_epc = $1',
+      'SELECT COUNT(*) as count FROM movements WHERE mov_epc = $1',
       [epc]
     );
     return parseInt(result.rows[0].count);
@@ -130,7 +130,7 @@ class Movement {
   static async countByEpcBatch(epcs) {
     if (!epcs || epcs.length === 0) return {};
     const result = await pool.query(
-      `SELECT mov_epc, COUNT(*) as count FROM "Movements"
+      `SELECT mov_epc, COUNT(*) as count FROM movements
        WHERE mov_epc = ANY($1::text[])
        GROUP BY mov_epc`,
       [epcs]
@@ -146,9 +146,9 @@ class Movement {
       `SELECT m.*,
         p.place_name,
         z.zone_name
-       FROM "Movements" m
-       LEFT JOIN "Places" p ON m.mov_dest_place = p.place_id
-       LEFT JOIN "Zones" z ON m.mov_dest_zone = z.zone_id
+       FROM movements m
+       LEFT JOIN places p ON m.mov_dest_place = p.place_id
+       LEFT JOIN zones z ON m.mov_dest_zone = z.zone_id
        WHERE m.mov_timestamp BETWEEN $1 AND $2
        ORDER BY m.mov_timestamp DESC`,
       [startDate, endDate]
@@ -163,10 +163,10 @@ class Movement {
         i.item_product_id,
         p.place_name,
         z.zone_name
-       FROM "Movements" m
-       LEFT JOIN "Items" i ON m.mov_epc = i.item_id
-       LEFT JOIN "Places" p ON m.mov_dest_place = p.place_id
-       LEFT JOIN "Zones" z ON m.mov_dest_zone = z.zone_id
+       FROM movements m
+       LEFT JOIN items i ON m.mov_epc = i.item_id
+       LEFT JOIN places p ON m.mov_dest_place = p.place_id
+       LEFT JOIN zones z ON m.mov_dest_zone = z.zone_id
        WHERE m.mov_unexpected = true
        ORDER BY m.mov_timestamp DESC
        LIMIT $1`,

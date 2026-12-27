@@ -114,8 +114,8 @@ exports.getItemsWithDetails = async (req, res) => {
          p.fld03,
          p.fldd01
        FROM "inventory_items" ii
-       LEFT JOIN "Items" i ON ii.int_epc = i.item_id
-       LEFT JOIN "Products" p ON i.item_product_id = p.product_id
+       LEFT JOIN items i ON ii.int_epc = i.item_id
+       LEFT JOIN products p ON i.item_product_id = p.product_id
        WHERE ii.int_inv_id = $1
        ORDER BY ii.int_epc`,
       [invId]
@@ -570,7 +570,7 @@ exports.addScan = async (req, res) => {
           ? inventory.inv_last_zones.split(/[;,]/).map(z => z.trim()).filter(z => z.length > 0)
           : [];
 
-        let query = `SELECT 1 FROM "Items" WHERE item_id = $1 AND place_last = $2`;
+        let query = `SELECT 1 FROM items WHERE item_id = $1 AND place_last = $2`;
         const params = [epc, lastPlace];
 
         if (lastZones.length > 0) {
@@ -700,7 +700,7 @@ exports.addBatchScan = async (req, res) => {
 
     // ── 3. Carica dati Items per tutti gli EPCs in una query (1 query) ───────
     const itemsResult = await pool.query(
-      `SELECT item_id, item_product_id, place_last, zone_last FROM "Items" WHERE item_id = ANY($1)`,
+      `SELECT item_id, item_product_id, place_last, zone_last FROM items WHERE item_id = ANY($1)`,
       [epcsToProcess]
     );
     const itemsMap = new Map(); // epc -> { item_product_id, place_last, zone_last }
@@ -726,7 +726,7 @@ exports.addBatchScan = async (req, res) => {
       const lastZones = inventory.inv_last_zones
         ? inventory.inv_last_zones.split(/[;,]/).map(z => z.trim()).filter(z => z.length > 0)
         : [];
-      let q = `SELECT item_id FROM "Items" WHERE place_last = $1`;
+      let q = `SELECT item_id FROM items WHERE place_last = $1`;
       const p = [lastPlace];
       if (lastZones.length > 0) { q += ` AND zone_last = ANY($2)`; p.push(lastZones); }
       const expRes = await pool.query(q, p);
@@ -995,7 +995,7 @@ exports.clearItems = async (req, res) => {
       let insertQuery = `
         INSERT INTO "inventory_items" (int_inv_id, int_epc, inv_lost, inv_expected, inv_unexpected)
         SELECT $1, item_id, true, false, false
-        FROM "Items"
+        FROM items
         WHERE place_last = $2`;
       const insertParams = [invId, lastPlace];
 
@@ -1164,7 +1164,7 @@ exports.getExpectations = async (req, res) => {
       console.log(`Last-place mode: place=${lastPlace}, zones=${lastZones.join(',')}, raw zones='${inventory.inv_last_zones}'`);
 
       // Query per ottenere EPCs attesi
-      let query = `SELECT item_id FROM "Items" WHERE place_last = $1`;
+      let query = `SELECT item_id FROM items WHERE place_last = $1`;
       const params = [lastPlace];
 
       if (lastZones.length > 0) {
@@ -1190,7 +1190,7 @@ exports.getExpectations = async (req, res) => {
         let insertQuery = `
           INSERT INTO "inventory_items" (int_inv_id, int_epc, inv_lost, inv_expected, inv_unexpected)
           SELECT $1, item_id, true, false, false
-          FROM "Items"
+          FROM items
           WHERE place_last = $2
             AND item_id NOT IN (
               SELECT int_epc FROM "inventory_items" WHERE int_inv_id = $1
