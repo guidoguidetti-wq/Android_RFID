@@ -6,7 +6,8 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 | APK | Stato |
 |---|---|
 | `android-app/app/build/outputs/apk/release/RFID-Reader-v3.0.0-20261227-1813-release.apk` | installata sul telefono di prova il 28/12/2026 |
-| `RFID-Reader-v3.0.0-20261228-1250-release.apk` (stessa cartella) | ultima generata: Dashboard compatta e funzioni per utente |
+| `RFID-Reader-v3.0.0-20261228-1250-release.apk` (stessa cartella) | Dashboard compatta e funzioni per utente |
+| `RFID-Reader-v3.0.0-20261228-1558-release.apk` (stessa cartella) | ultima generata: come la 1250, più avvio lettura con nuovi tentativi |
 
 ## Da fare subito
 
@@ -50,6 +51,13 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
   l'app mostra tutto; `[]` = tutte disabilitate, l'app non mostra pulsanti. L'elenco si aggiorna solo al login.
 - Un nuovo pulsante va aggiunto anche a `MOBILE_FUNCTIONS` in `Desktop_RFID/src/lib/menuFunctions.ts`.
 
+### 28/12/2026 — Avvio della lettura RFID
+- Con il grilletto premuto in rapida successione il reader poteva rifiutare l'avvio (`Operation In Progress`) senza avviso.
+  Ora `RFIDManager.startInventory` ferma l'operazione rimasta attiva e riprova (4 tentativi, `rfid/InventoryStarter.kt`);
+  se non parte mostra un avviso e la schermata torna su START. Vale per tutte le schermate di lettura.
+- Il riavvio periodico durante la lettura non può più sovrapporsi allo stop.
+- [ ] Da provare con il lettore: grilletto premuto più volte di seguito.
+
 ## Regole di Encoding Write
 
 - Filtro 1, partizione dalla lunghezza di `SGTIN_AZIENDA` (6–12 cifre), seriale = ultimi 38 bit del TID:
@@ -68,15 +76,13 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 | Lettore e scanner | `rfid/RFIDManager.kt`, `rfid/BarcodeScannerManager.kt` |
 | Impostazioni per funzione | `FunctionSettingsActivity.kt`, `utils/SettingsManager.kt` |
 | Dashboard | `DashboardActivity.kt`, `model/DashboardFunction.kt`, `adapters/DashboardAdapter.kt` |
-| Test (19) | `android-app/app/src/test/java/com/rfid/reader/` |
+| Test (23) | `android-app/app/src/test/java/com/rfid/reader/` |
 
 ## Problemi noti
 
 - `GET /api/rfid/movements/unexpected` dà errore 500: la colonna `mov_unexpected` non esiste in `movements`.
 - Gli endpoint di gestione utenti (`/api/auth/users`, `/api/auth/register`) non funzionano: usano una tabella
   inesistente. Non basta correggere il nome: vanno riprogettati. Il login funziona.
-- Premendo il grilletto in rapida successione l'avvio della lettura può fallire (`Operation In Progress`): l'errore
-  finisce solo nel log (`RFIDManager.startInventory`), l'app non avvisa.
 - Il backend non ha test nel repository (`npm test` non trova nulla).
 - Le viste di compatibilità si eliminano solo dopo aver aggiornato anche RFID_TOOLS, NFC_Encoder e le postazioni
   RFID_MANAGER.

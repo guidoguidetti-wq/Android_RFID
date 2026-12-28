@@ -521,8 +521,8 @@ class InventoryScanViewModel(application: Application) : AndroidViewModel(applic
         viewModelScope.launch {
             // Clear tags già letti (per permettere ri-letture)
             rfidManager.clearTags()
-            rfidManager.startInventory()
-            _isScanning.value = true
+            val started = rfidManager.startInventory()
+            _isScanning.value = started
             android.util.Log.d(TAG, "Scan started")
         }
     }

@@ -310,8 +310,8 @@ class TagInfoViewModel(application: Application) : AndroidViewModel(application)
 
     private fun startScan() {
         viewModelScope.launch {
-            rfidManager.startInventory()
-            _isScanning.postValue(true)
+            val started = rfidManager.startInventory()
+            _isScanning.postValue(started)
         }
     }
 

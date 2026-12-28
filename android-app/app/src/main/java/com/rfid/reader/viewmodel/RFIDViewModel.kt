@@ -138,8 +138,8 @@ class RFIDViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             rfidManager.clearTags()
             android.util.Log.d("RFIDViewModel", "Tags cleared, starting inventory")
-            rfidManager.startInventory()
-            _isScanning.value = true
+            val started = rfidManager.startInventory()
+            _isScanning.value = started
             android.util.Log.d("RFIDViewModel", "Inventory started, isScanning=true")
         }
     }

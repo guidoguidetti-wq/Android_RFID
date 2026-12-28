@@ -287,7 +287,7 @@ class EncodingScanViewModel(
 
     private fun startManual() {
         update { copy(scanning = true, message = "") }
-        viewModelScope.launch { setInventory(true) }
+        viewModelScope.launch { if (!setInventory(true)) startFailed() }
     }
 
     /** Ferma la lettura in corso; non interrompe mai una registrazione già iniziata. */
@@ -298,10 +298,17 @@ class EncodingScanViewModel(
         viewModelScope.launch { setInventory(false) }
     }
 
-    private suspend fun setInventory(on: Boolean) = readerMutex.withLock {
+    private fun startFailed() {
+        update { copy(scanning = false) }
+        showMessage(MessageType.ERROR, RFIDManager.START_FAILED_MESSAGE)
+    }
+
+    /** @return false solo se il reader non ha avviato la lettura richiesta */
+    private suspend fun setInventory(on: Boolean): Boolean = readerMutex.withLock {
         withContext(Dispatchers.IO) {
+            if (!on) rfidManager.stopInventory()
             // Se nel frattempo la lettura è stata fermata, non riavviare il reader
-            if (!on) rfidManager.stopInventory() else if (state.scanning) rfidManager.startInventory()
+            if (on && state.scanning) rfidManager.startInventory() else true
         }
     }
 
@@ -347,7 +354,10 @@ class EncodingScanViewModel(
         publishEntries()
         update { copy(scanning = true, message = "Lettura in corso...", messageType = MessageType.INFO) }
         autoJob = viewModelScope.launch {
-            setInventory(true)
+            if (!setInventory(true)) {
+                startFailed()
+                return@launch
+            }
             delay(AUTO_READ_WINDOW_MS)
             // Da qui stop() non annulla più il job: verifica e registrazione vanno a termine
             update { copy(scanning = false, busy = true) }

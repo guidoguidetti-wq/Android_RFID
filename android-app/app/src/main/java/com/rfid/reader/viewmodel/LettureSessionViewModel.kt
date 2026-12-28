@@ -306,8 +306,8 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
     fun startScan() {
         viewModelScope.launch {
             rfidManager.clearTags()
-            rfidManager.startInventory()
-            _isScanning.value = true
+            val started = rfidManager.startInventory()
+            _isScanning.value = started
         }
     }
 

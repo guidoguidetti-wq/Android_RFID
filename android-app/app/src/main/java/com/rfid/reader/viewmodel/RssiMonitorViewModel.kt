@@ -136,8 +136,8 @@ class RssiMonitorViewModel(application: Application) : AndroidViewModel(applicat
     fun startScan() {
         viewModelScope.launch {
             rfidManager.clearTags()
-            rfidManager.startInventory()
-            _isScanning.value = true
+            val started = rfidManager.startInventory()
+            _isScanning.value = started
             lastSeenTimestamp = System.currentTimeMillis()
             android.util.Log.d(TAG, "Scan started for EPC: $targetEpc")
         }

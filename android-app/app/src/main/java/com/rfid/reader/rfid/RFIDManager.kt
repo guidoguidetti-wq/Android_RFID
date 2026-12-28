@@ -3,7 +3,10 @@ package com.rfid.reader.rfid
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import android.widget.Toast
 import com.rfid.reader.encoding.TagMemory
 import com.rfid.reader.utils.BeepHelper
 import com.rfid.reader.utils.SettingsManager
@@ -11,6 +14,7 @@ import com.zebra.rfid.api3.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -21,7 +25,9 @@ class RFIDManager private constructor(private val context: Context) : TagMemory 
     private val settingsManager = SettingsManager(context)
     private val beepHelper = BeepHelper.getInstance(context)
 
-    private var pollingJob: kotlinx.coroutines.Job? = null
+    @Volatile private var pollingJob: kotlinx.coroutines.Job? = null
+    // Avvio, arresto e riavvio periodico dell'inventory non devono sovrapporsi
+    private val inventoryLock = Any()
 
     // Potenza richiesta dalla funzione attiva e ultima potenza applicata al reader
     private val powerLock = Any()
@@ -54,6 +60,9 @@ class RFIDManager private constructor(private val context: Context) : TagMemory 
 
     companion object {
         private const val TAG = "RFIDManager"
+        const val START_FAILED_MESSAGE = "Lettura non avviata. Verifica il lettore e riprova."
+        private const val START_ATTEMPTS = 4
+        private const val START_RETRY_MS = 150L
         private const val ACCESS_ATTEMPTS = 3
         private const val ACCESS_RETRY_MS = 100L
         private const val PC_96_BIT = "3000"
@@ -390,14 +399,34 @@ class RFIDManager private constructor(private val context: Context) : TagMemory 
         if (updated) _tags.value = currentTags
     }
 
-    fun startInventory() {
-        try {
-            rfidReader?.Actions?.purgeTags()
-            rfidReader?.Actions?.Inventory?.perform()
-            startPolling()
-        } catch (e: Exception) {
-            Log.e(TAG, "Start inventory error", e)
+    /**
+     * Avvia la lettura, riprovando se il reader è ancora occupato. Se non parte avvisa l'utente.
+     * @return true se la lettura è partita
+     */
+    fun startInventory(): Boolean {
+        val started = synchronized(inventoryLock) {
+            val actions = rfidReader?.Actions
+            pollingJob?.cancel()
+            val ok = actions != null && InventoryStarter(
+                attempts = START_ATTEMPTS,
+                start = {
+                    actions.purgeTags()
+                    actions.Inventory.perform()
+                },
+                stop = { actions.Inventory.stop() },
+                pause = { Thread.sleep(START_RETRY_MS) },
+                onFailure = { attempt, e -> Log.w(TAG, "Start inventory, attempt $attempt: ${describe(e)}") }
+            ).run()
+            if (ok) startPolling()
+            ok
         }
+        if (!started) {
+            Log.e(TAG, "Inventory not started")
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(context, START_FAILED_MESSAGE, Toast.LENGTH_LONG).show()
+            }
+        }
+        return started
     }
 
     private fun startPolling() {
@@ -414,10 +443,17 @@ class RFIDManager private constructor(private val context: Context) : TagMemory 
                         emptyReads++
                         // Aumentato threshold per maggiore tolleranza
                         if (emptyReads > 20) {
-                            rfidReader?.Actions?.Inventory?.stop()
+                            // Se nel frattempo la lettura è stata fermata non va riavviata
+                            synchronized(inventoryLock) {
+                                if (isActive) rfidReader?.Actions?.Inventory?.stop()
+                            }
                             kotlinx.coroutines.delay(100)
-                            rfidReader?.Actions?.purgeTags()
-                            rfidReader?.Actions?.Inventory?.perform()
+                            synchronized(inventoryLock) {
+                                if (isActive) {
+                                    rfidReader?.Actions?.purgeTags()
+                                    rfidReader?.Actions?.Inventory?.perform()
+                                }
+                            }
                             emptyReads = 0
                         }
                     }
@@ -429,11 +465,15 @@ class RFIDManager private constructor(private val context: Context) : TagMemory 
     }
 
     fun stopInventory() {
-        try {
-            pollingJob?.cancel()
-            rfidReader?.Actions?.Inventory?.stop()
-            Thread.sleep(50)
-        } catch (e: Exception) {}
+        synchronized(inventoryLock) {
+            try {
+                pollingJob?.cancel()
+                rfidReader?.Actions?.Inventory?.stop()
+                Thread.sleep(50)
+            } catch (e: Exception) {
+                Log.w(TAG, "Stop inventory: ${describe(e)}")
+            }
+        }
     }
 
     fun clearTags() {

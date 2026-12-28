@@ -309,8 +309,8 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
 
         viewModelScope.launch {
             rfidManager.clearTags()
-            rfidManager.startInventory()
-            _isScanning.value = true
+            val started = rfidManager.startInventory()
+            _isScanning.value = started
             android.util.Log.d(TAG, "Scan started (product: ${targetProductId ?: "none"})")
         }
     }
