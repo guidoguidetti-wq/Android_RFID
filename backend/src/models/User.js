@@ -21,10 +21,16 @@ class User {
    * @returns {Promise<Object|null>} User object sanitizzato o null se credenziali non valide
    */
   static async authenticate(username, password) {
-    // Query with JOIN to get place details
+    // Query with JOIN to get place details.
+    // mobile_functions: null se l'utente non ha funzioni mobile configurate, [] se sono tutte disabilitate
     const result = await pool.query(
-      `SELECT u.*, p.place_id, p.place_name, p.place_type
-       FROM "users" u
+      `SELECT u.*, p.place_id, p.place_name, p.place_type,
+              (SELECT COALESCE(json_agg(f.fun_label ORDER BY f.fun_id) FILTER (WHERE uf.usr_f_enabled), '[]'::json)
+               FROM users_functions uf
+               JOIN functions f ON f.fun_id = uf.usr_f_fun_id
+               WHERE uf.usr_f_usr_id = u.usr_id AND f.fun_platform = 'mobile'
+               HAVING COUNT(*) > 0) AS mobile_functions
+       FROM users u
        LEFT JOIN places p ON u.usr_def_place = p.place_id
        WHERE u.usr_name = $1`,
       [username]
@@ -52,6 +58,7 @@ class User {
       user_role: 'operator',
       usr_def_place: user.usr_def_place ? String(user.usr_def_place) : null,
       usr_def_zone: user.usr_def_zone ? String(user.usr_def_zone) : null,
+      mobile_functions: user.mobile_functions,
       place_details: {
         place_id: user.place_id,
         place_name: user.place_name,

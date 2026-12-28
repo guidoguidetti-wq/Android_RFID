@@ -117,7 +117,9 @@ data class UserResponse(
     val user_role: String?,
     val usr_def_place: String,
     val usr_def_zone: String?,
-    val place_details: PlaceDetails?
+    val place_details: PlaceDetails?,
+    /** Funzioni mobile abilitate (functions.fun_label); null se l'utente non ne ha di configurate. */
+    val mobile_functions: List<String>? = null
 )
 
 data class PlaceDetails(

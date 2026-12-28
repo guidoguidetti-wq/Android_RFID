@@ -4,7 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import com.rfid.reader.adapters.DashboardAdapter
 import com.rfid.reader.databinding.ActivityDashboardBinding
+import com.rfid.reader.model.DashboardFunction
 import com.rfid.reader.utils.SessionManager
 
 class DashboardActivity : AppCompatActivity() {
@@ -47,49 +50,25 @@ class DashboardActivity : AppCompatActivity() {
             showLogoutDialog()
         }
 
-        // Locate Tag
-        binding.btnLocateTag.setOnClickListener {
-            android.util.Log.d(TAG, "Navigating to LocateActivity")
-            val intent = Intent(this, LocateActivity::class.java)
-            startActivity(intent)
-        }
+        val functions = DashboardFunction.visible(sessionManager.getMobileFunctions())
+        binding.rvFunctions.adapter = DashboardAdapter(functions, ::open)
+        binding.rvFunctions.isVisible = functions.isNotEmpty()
+        binding.tvNoFunctions.isVisible = functions.isEmpty()
+    }
 
-        // Tag Info
-        binding.btnTagInfo.setOnClickListener {
-            android.util.Log.d(TAG, "Navigating to TagInfoActivity")
-            val intent = Intent(this, TagInfoActivity::class.java)
-            startActivity(intent)
-        }
-
-        // Inventario - Naviga a InventoryListActivity
-        binding.btnInventory.setOnClickListener {
-            android.util.Log.d(TAG, "Navigating to InventoryListActivity")
-            val intent = Intent(this, InventoryListActivity::class.java)
-            startActivity(intent)
-        }
-
-        // Settings - Navigate to SettingsActivity
-        binding.btnSettings.setOnClickListener {
-            android.util.Log.d(TAG, "Navigating to SettingsActivity")
-            val intent = Intent(this, SettingsActivity::class.java)
-            startActivity(intent)
-        }
-
-        // Encoding Scan
-        binding.btnEncodingScan.setOnClickListener {
-            startActivity(EncodingScanActivity.intent(this, writeMode = false))
-        }
-
-        // Encoding Write
-        binding.btnEncodingWrite.setOnClickListener {
-            startActivity(EncodingScanActivity.intent(this, writeMode = true))
-        }
-
-        // Letture
-        binding.btnTransfers.setOnClickListener {
-            android.util.Log.d(TAG, "Navigating to LettureActivity")
-            startActivity(Intent(this, LettureActivity::class.java))
-        }
+    private fun open(function: DashboardFunction) {
+        android.util.Log.d(TAG, "Opening ${function.label}")
+        startActivity(
+            when (function) {
+                DashboardFunction.LOCATE_TAG -> Intent(this, LocateActivity::class.java)
+                DashboardFunction.TAG_INFO -> Intent(this, TagInfoActivity::class.java)
+                DashboardFunction.INVENTORY -> Intent(this, InventoryListActivity::class.java)
+                DashboardFunction.SETTINGS -> Intent(this, SettingsActivity::class.java)
+                DashboardFunction.LETTURE -> Intent(this, LettureActivity::class.java)
+                DashboardFunction.ENCODING_SCAN -> EncodingScanActivity.intent(this, writeMode = false)
+                DashboardFunction.ENCODING_WRITE -> EncodingScanActivity.intent(this, writeMode = true)
+            }
+        )
     }
 
     private fun showLogoutDialog() {

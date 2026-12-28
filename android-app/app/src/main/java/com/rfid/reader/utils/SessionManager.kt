@@ -19,6 +19,7 @@ class SessionManager(context: Context) {
         private const val KEY_USER_ROLE = "user_role"
         private const val KEY_PLACE_NAME = "place_name"
         private const val KEY_PLACE_TYPE = "place_type"
+        private const val KEY_MOBILE_FUNCTIONS = "mobile_functions"
         private const val KEY_IS_LOGGED_IN = "is_logged_in"
     }
 
@@ -32,7 +33,8 @@ class SessionManager(context: Context) {
         userZone: String?,
         placeName: String? = null,
         placeType: String? = null,
-        userRole: String = "operator"
+        userRole: String = "operator",
+        mobileFunctions: List<String>? = null
     ) {
         prefs.edit().apply {
             putString(KEY_USERNAME, username)
@@ -42,6 +44,7 @@ class SessionManager(context: Context) {
             putString(KEY_USER_ROLE, userRole)
             putString(KEY_PLACE_NAME, placeName)
             putString(KEY_PLACE_TYPE, placeType)
+            putStringSet(KEY_MOBILE_FUNCTIONS, mobileFunctions?.toSet()) // null rimuove la chiave
             putBoolean(KEY_IS_LOGGED_IN, true)
             apply()
         }
@@ -77,6 +80,11 @@ class SessionManager(context: Context) {
      * Ottieni ruolo utente
      */
     fun getUserRole(): String? = prefs.getString(KEY_USER_ROLE, null)
+
+    /**
+     * Funzioni mobile abilitate per l'utente; null se non configurate (nessun filtro)
+     */
+    fun getMobileFunctions(): Set<String>? = prefs.getStringSet(KEY_MOBILE_FUNCTIONS, null)?.toSet()
 
     /**
      * Ottieni nome del place

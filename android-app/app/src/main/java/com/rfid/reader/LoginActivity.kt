@@ -87,7 +87,8 @@ class LoginActivity : AppCompatActivity() {
                         userZone = user.usr_def_zone,
                         placeName = placeDetails?.place_name,
                         placeType = placeDetails?.place_type,
-                        userRole = user.user_role ?: "operator"
+                        userRole = user.user_role ?: "operator",
+                        mobileFunctions = user.mobile_functions
                     )
 
                     // Toast success

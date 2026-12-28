@@ -5,16 +5,19 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 
 | APK | Stato |
 |---|---|
-| `android-app/app/build/outputs/apk/release/RFID-Reader-v3.0.0-20261227-1813-release.apk` | ultima generata, **installata** sul telefono di prova il 28/12/2026 |
+| `android-app/app/build/outputs/apk/release/RFID-Reader-v3.0.0-20261227-1813-release.apk` | installata sul telefono di prova il 28/12/2026 |
+| `RFID-Reader-v3.0.0-20261228-1250-release.apk` (stessa cartella) | ultima generata: Dashboard compatta e funzioni per utente |
 
 ## Da fare subito
 
 - [x] Installare la build 1813 (fatto il 28/12/2026).
 - [ ] Uscire e rifare il login: la zona di default viene letta solo al login.
-- [ ] **Provare con il lettore RFD40+ acceso** (mai provato dal vivo, il lettore non era raggiungibile):
-  - [ ] barcode del prodotto con il grilletto e con l'icona barcode;
-  - [ ] ritorno del grilletto alla lettura RFID dopo aver trovato il prodotto;
-  - [ ] Encoding Write su **un solo tag di prova, non ancora registrato** (sostituisce l'EPC del tag).
+- [ ] **Prove con il lettore RFD40+** (iniziate il 28/12/2026):
+  - [x] connessione, barcode del prodotto con il grilletto, blocco con più tag in campo;
+  - [ ] barcode con l'icona, registrazione di un tag in Encoding Scan;
+  - [x] ritorno del grilletto alla lettura RFID dopo aver trovato il prodotto;
+  - [ ] Encoding Write su **un solo tag di prova, non ancora registrato** (sostituisce l'EPC del tag),
+        con un prodotto il cui codice inizi con `SGTIN_AZIENDA` (oggi `20000018`; `8054123000012` viene rifiutato).
 - [ ] Provare Tag Info → Settings (potenza), Encoding in modalità manuale, creazione checklist da scansione
       e salvataggio dei log errori sul DB reale.
 
@@ -41,6 +44,12 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
   (vedi `C:\_RFID\DATA_BASE\DB_UNIFORMAZIONE.md`).
 - I log errori ora si salvano: `log_id` è generato dal database.
 
+### 28/12/2026 — Dashboard e funzioni per utente
+- Dashboard a 3 colonne con riquadri più piccoli e scritte più grandi; pulsanti definiti in `model/DashboardFunction.kt`.
+- Il login restituisce `mobile_functions` (funzioni `mobile` abilitate in `users_functions`): `null` = nessuna configurata,
+  l'app mostra tutto; `[]` = tutte disabilitate, l'app non mostra pulsanti. L'elenco si aggiorna solo al login.
+- Un nuovo pulsante va aggiunto anche a `MOBILE_FUNCTIONS` in `Desktop_RFID/src/lib/menuFunctions.ts`.
+
 ## Regole di Encoding Write
 
 - Filtro 1, partizione dalla lunghezza di `SGTIN_AZIENDA` (6–12 cifre), seriale = ultimi 38 bit del TID:
@@ -58,13 +67,16 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 | Codifica e scrittura | `encoding/Sgtin96.kt`, `encoding/TagWriter.kt`, `encoding/EncodingService.kt` |
 | Lettore e scanner | `rfid/RFIDManager.kt`, `rfid/BarcodeScannerManager.kt` |
 | Impostazioni per funzione | `FunctionSettingsActivity.kt`, `utils/SettingsManager.kt` |
-| Test (15) | `android-app/app/src/test/java/com/rfid/reader/encoding/` |
+| Dashboard | `DashboardActivity.kt`, `model/DashboardFunction.kt`, `adapters/DashboardAdapter.kt` |
+| Test (19) | `android-app/app/src/test/java/com/rfid/reader/` |
 
 ## Problemi noti
 
 - `GET /api/rfid/movements/unexpected` dà errore 500: la colonna `mov_unexpected` non esiste in `movements`.
 - Gli endpoint di gestione utenti (`/api/auth/users`, `/api/auth/register`) non funzionano: usano una tabella
   inesistente. Non basta correggere il nome: vanno riprogettati. Il login funziona.
+- Premendo il grilletto in rapida successione l'avvio della lettura può fallire (`Operation In Progress`): l'errore
+  finisce solo nel log (`RFIDManager.startInventory`), l'app non avvisa.
 - Il backend non ha test nel repository (`npm test` non trova nulla).
 - Le viste di compatibilità si eliminano solo dopo aver aggiornato anche RFID_TOOLS, NFC_Encoder e le postazioni
   RFID_MANAGER.
