@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center"
-        android:minHeight="80dp"
+        android:minHeight="88dp"
         android:orientation="vertical"
         android:paddingHorizontal="2dp"
         android:paddingVertical="6dp">
@@ -34,7 +34,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:gravity="center"
-            android:maxLines="1"
+            android:maxLines="2"
             android:textColor="#000000"
             android:textSize="13sp" />
     </LinearLayout>

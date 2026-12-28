@@ -11,14 +11,28 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** Codice letto dallo scanner; [type] è il tipo di simbologia dell'SDK Zebra. */
+data class ScannedCode(val text: String, val type: Int) {
+    val isDatamatrix: Boolean get() = type == TYPE_DATA_MATRIX || type == TYPE_GS1_DATAMATRIX
+
+    companion object {
+        // Valori di com.zebra.barcode.sdk.BarcodeDataEventArgs.BarcodeType
+        const val TYPE_EAN_13 = 11
+        const val TYPE_DATA_MATRIX = 27
+        const val TYPE_GS1_DATAMATRIX = 193
+    }
+}
 
 /** Lettore barcode integrato nel reader RFID Zebra. Se il reader non lo ha, [available] resta false. */
 class BarcodeScannerManager private constructor(private val context: Context) : IDcsSdkApiDelegate {
@@ -30,8 +44,9 @@ class BarcodeScannerManager private constructor(private val context: Context) : 
     private val _available = MutableStateFlow(false)
     val available: StateFlow<Boolean> = _available
 
-    private val _barcodes = MutableSharedFlow<String>(extraBufferCapacity = 5)
-    val barcodes: SharedFlow<String> = _barcodes
+    private val _scans = MutableSharedFlow<ScannedCode>(extraBufferCapacity = 5)
+    val scans: SharedFlow<ScannedCode> = _scans
+    val barcodes: Flow<String> = _scans.map { it.text }
 
     /** @param readerName nome Bluetooth del reader RFID connesso */
     fun connect(readerName: String?) {
@@ -118,7 +133,7 @@ class BarcodeScannerManager private constructor(private val context: Context) : 
 
     override fun dcssdkEventBarcode(data: ByteArray?, type: Int, fromScannerId: Int) {
         val code = data?.let { String(it) }?.trim().orEmpty()
-        if (code.isNotEmpty()) _barcodes.tryEmit(code)
+        if (code.isNotEmpty()) _scans.tryEmit(ScannedCode(code, type))
     }
 
     override fun dcssdkEventCommunicationSessionTerminated(id: Int) {

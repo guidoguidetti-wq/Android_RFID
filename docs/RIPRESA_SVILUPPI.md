@@ -7,7 +7,8 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 |---|---|
 | `android-app/app/build/outputs/apk/release/RFID-Reader-v3.0.0-20261227-1813-release.apk` | installata sul telefono di prova il 28/12/2026 |
 | `RFID-Reader-v3.0.0-20261228-1250-release.apk` (stessa cartella) | Dashboard compatta e funzioni per utente |
-| `RFID-Reader-v3.0.0-20261228-1558-release.apk` (stessa cartella) | ultima generata: come la 1250, più avvio lettura con nuovi tentativi |
+| `RFID-Reader-v3.0.0-20261228-1558-release.apk` (stessa cartella) | come la 1250, più avvio lettura con nuovi tentativi |
+| `RFID-Reader-v3.0.0-20261228-1835-release.apk` (stessa cartella) | ultima generata: aggiunge Encoding BarCode/BarCode |
 
 ## Da fare subito
 
@@ -58,6 +59,17 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 - Il riavvio periodico durante la lettura non può più sovrapporsi allo stop.
 - [ ] Da provare con il lettore: grilletto premuto più volte di seguito.
 
+### 28/12/2026 — Encoding BarCode/BarCode
+- Prima lettura: barcode del prodotto. Seconda: datamatrix, registrato subito in `items` (`item_id` = contenuto del
+  datamatrix) con prodotto, luogo e zona predefiniti dell'utente. Nessuna conferma, nessuna lettura RFID.
+- Il prodotto resta attivo per altri datamatrix; CLEAR azzera e torna al barcode (non cancella item dal database).
+- Accettati solo Data Matrix e GS1 DataMatrix (tipi SDK 27 e 193): un barcode EAN alla seconda lettura è rifiutato.
+  I caratteri di controllo (separatori GS1) sono rimossi; massimo 100 caratteri. Un item esistente non viene modificato.
+- File: `EncodingBarcodeActivity.kt`, `viewmodel/EncodingBarcodeViewModel.kt`, `encoding/DatamatrixEncoder.kt`.
+- Funzione aggiunta a `MOBILE_FUNCTIONS` di Desktop_RFID: la sincronizzazione la abilita solo agli admin,
+  per gli altri utenti va abilitata da Gestione Funzioni → Mobile; poi serve rifare il login nell'app.
+- [ ] Da provare con il lettore: lettura di un datamatrix (simbologia abilitata sullo scanner, tipo restituito).
+
 ## Regole di Encoding Write
 
 - Filtro 1, partizione dalla lunghezza di `SGTIN_AZIENDA` (6–12 cifre), seriale = ultimi 38 bit del TID:
@@ -76,7 +88,7 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 | Lettore e scanner | `rfid/RFIDManager.kt`, `rfid/BarcodeScannerManager.kt` |
 | Impostazioni per funzione | `FunctionSettingsActivity.kt`, `utils/SettingsManager.kt` |
 | Dashboard | `DashboardActivity.kt`, `model/DashboardFunction.kt`, `adapters/DashboardAdapter.kt` |
-| Test (23) | `android-app/app/src/test/java/com/rfid/reader/` |
+| Test (30) | `android-app/app/src/test/java/com/rfid/reader/` |
 
 ## Problemi noti
 

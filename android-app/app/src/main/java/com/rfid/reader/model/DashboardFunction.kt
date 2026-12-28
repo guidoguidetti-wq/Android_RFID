@@ -11,7 +11,8 @@ enum class DashboardFunction(val label: String, val icon: String) {
     SETTINGS("Settings", "⚙"),
     LETTURE("Letture", "🔄"),
     ENCODING_SCAN("Encoding Scan", "🏷"),
-    ENCODING_WRITE("Encoding Write", "✍");
+    ENCODING_WRITE("Encoding Write", "✍"),
+    ENCODING_BARCODE("Encoding BarCode/BarCode", "🔳");
 
     companion object {
         /** Funzioni da mostrare: tutte se [enabled] è null (utente senza funzioni mobile configurate). */

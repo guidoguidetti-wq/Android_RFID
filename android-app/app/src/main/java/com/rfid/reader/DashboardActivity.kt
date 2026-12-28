@@ -67,6 +67,7 @@ class DashboardActivity : AppCompatActivity() {
                 DashboardFunction.LETTURE -> Intent(this, LettureActivity::class.java)
                 DashboardFunction.ENCODING_SCAN -> EncodingScanActivity.intent(this, writeMode = false)
                 DashboardFunction.ENCODING_WRITE -> EncodingScanActivity.intent(this, writeMode = true)
+                DashboardFunction.ENCODING_BARCODE -> Intent(this, EncodingBarcodeActivity::class.java)
             }
         )
     }

@@ -188,6 +188,13 @@
             android:keepScreenOn="true"
             android:windowSoftInputMode="stateHidden|adjustPan"
             android:label="Encoding Scan" />
+        <activity
+            android:name=".EncodingBarcodeActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:keepScreenOn="true"
+            android:windowSoftInputMode="stateHidden|adjustPan"
+            android:label="Encoding Scan" />
 
         <!-- Letture -->
         <activity
