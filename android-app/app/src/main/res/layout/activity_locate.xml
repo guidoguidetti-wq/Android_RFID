@@ -70,6 +70,16 @@
                 android:completionThreshold="1" />
 
             <ImageButton
+                android:id="@+id/btnReaderBarcode"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:src="@drawable/ic_barcode"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Leggi barcode con il lettore Zebra"
+                android:visibility="gone" />
+
+            <ImageButton
                 android:id="@+id/btnScanBarcode"
                 android:layout_width="48dp"
                 android:layout_height="48dp"

@@ -14,12 +14,17 @@ import com.rfid.reader.utils.AppLogger
 import com.rfid.reader.utils.BeepHelper
 import com.rfid.reader.utils.SettingsManager
 import com.rfid.reader.utils.SessionManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
- * ViewModel per LettureSessionActivity.
+ * ViewModel per LettureSessionActivity (funzioni Letture e Shipping).
  * Gestisce la sessione di lettura RFID usando inventory_items_temp (key = userId).
  * Supporta modalità: normal (no checklist), checklist SKU, checklist EPC.
  */
@@ -36,11 +41,15 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
     private var checklistMode: String  = "none"   // "none" | "sku" | "epc"
     private var chkId:         Int?    = null
     private var sessionMode:   String  = "normal" // "normal" | "checklist" | "checklist_epc"
+    private var shipping       = false
+    private var initialized    = false
+    private var inForeground   = false
 
     // ── Batch debounce ──────────────────────────────────────────────────────
     private val scannedEpcs  = mutableSetOf<String>()
     private val pendingBatch = mutableListOf<String>()
     private var batchJob: Job? = null
+    private val flushMutex = Mutex()
 
     // ── LiveData counters ───────────────────────────────────────────────────
     private val _totalTagsCount  = MutableLiveData<Int>(0)
@@ -94,8 +103,9 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
     /**
      * Inizializza la sessione: pulisce temp, pre-popola lost per EPC checklist.
      */
-    fun initSession(userId: String, checklistMode: String, checklistCode: String?) {
+    fun initSession(userId: String, checklistMode: String, checklistCode: String?, shipping: Boolean = false) {
         this.userId = userId
+        this.shipping = shipping
         this.checklistMode = checklistMode
 
         viewModelScope.launch {
@@ -109,6 +119,7 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
                     chkId = body.chkId
                     _sessionModeLive.value = body.mode
                     _totalExpectedLive.value = body.totalExpected
+                    initialized = true
                     loadCounters(body.totalExpected)
                     android.util.Log.d(TAG, "Session init: mode=${body.mode}, totalExpected=${body.totalExpected}")
                 } else {
@@ -192,13 +203,14 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
         viewModelScope.launch {
             var lastTrigger = false
             rfidManager.triggerPressed.collect { pressed ->
-                if (lastTrigger && !pressed) toggleScan()
+                if (lastTrigger && !pressed && acceptsReads()) toggleScan()
                 lastTrigger = pressed
             }
         }
 
         viewModelScope.launch {
             rfidManager.tagReadFlow.collect { tagList ->
+                if (!acceptsReads()) return@collect
                 val minRssi   = settingsManager.getMinRssi()
                 val epcPrefix = settingsManager.getEpcPrefixFilter()
 
@@ -212,6 +224,9 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
             }
         }
     }
+
+    /** Shipping: i tag letti nelle schermate aperte da qui (es. ricerca di un tag) non vanno tra quelli da spostare. */
+    private fun acceptsReads() = !shipping || inForeground
 
     private fun sendTagToSession(epc: String) {
         if (scannedEpcs.contains(epc)) return
@@ -231,8 +246,17 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
         val delayMs = settingsManager.getBatchDelayMs()
         batchJob = viewModelScope.launch {
             delay(delayMs)
-            flushBatch()
+            flushNow()
         }
+    }
+
+    /**
+     * Invia i tag in attesa. Non viene interrotto da nuove letture; se l'invio fallisce i tag restano in attesa.
+     * @return true se non restano tag da inviare
+     */
+    private suspend fun flushNow(): Boolean = withContext(NonCancellable) {
+        flushMutex.withLock { flushBatch() }
+        pendingBatch.isEmpty()
     }
 
     private suspend fun flushBatch() {
@@ -241,7 +265,8 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
         pendingBatch.clear()
 
         try {
-            val readingMode = settingsManager.getTagReadingMode()
+            // Shipping sposta item: i tag non registrati sono sempre ignorati
+            val readingMode = if (shipping) "mode_a" else settingsManager.getTagReadingMode()
             val response = apiService.lettureBatchScan(
                 LettureBatchScanRequest(
                     userId        = userId,
@@ -250,7 +275,8 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
                     chkId         = chkId,
                     mode          = readingMode,
                     placeId       = sessionManager.getUserPlace(),
-                    zoneId        = null
+                    zoneId        = null,
+                    shipping      = shipping
                 )
             )
 
@@ -287,15 +313,32 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
                 }
             } else {
                 android.util.Log.e(TAG, "Batch error: ${response.code()}")
+                pendingBatch.addAll(0, batch)
             }
             _pendingCount.value = pendingBatch.size
         } catch (e: Exception) {
             android.util.Log.e(TAG, "Batch exception", e)
+            pendingBatch.addAll(0, batch)
         }
     }
 
+    private fun power() = settingsManager.getFunctionPower(
+        if (shipping) SettingsManager.FUNCTION_SHIPPING else SettingsManager.FUNCTION_LETTURE
+    )
+
     fun connectReader() {
-        viewModelScope.launch { rfidManager.connectToReader() }
+        viewModelScope.launch { rfidManager.connectToReader(power = power()) }
+    }
+
+    fun onResume() {
+        inForeground = true
+        // Potenza della funzione, anche al ritorno dai settings
+        viewModelScope.launch(Dispatchers.IO) { rfidManager.setTransmitPower(power()) }
+    }
+
+    fun onPause() {
+        inForeground = false
+        if (shipping && _isScanning.value == true) stopScan()
     }
 
     fun disconnectReader() {
@@ -304,6 +347,7 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
     }
 
     fun startScan() {
+        if (shipping && !initialized) return
         viewModelScope.launch {
             rfidManager.clearTags()
             val started = rfidManager.startInventory()
@@ -317,7 +361,7 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
             _isScanning.value = false
             batchJob?.cancel()
             batchJob = null
-            if (pendingBatch.isNotEmpty()) flushBatch()
+            flushNow()
         }
     }
 
@@ -328,7 +372,7 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
     /**
      * CLEAR: reimposta la sessione temp (mantiene il modo checklist).
      */
-    suspend fun clearSession() {
+    suspend fun clearSession() = flushMutex.withLock {
         batchJob?.cancel()
         pendingBatch.clear()
         scannedEpcs.clear()
@@ -336,7 +380,8 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
 
         val response = apiService.clearLettureSession(
             userId        = userId,
-            checklistMode = sessionMode.takeIf { it != "normal" },
+            // Shipping non usa i contatori della checklist: non vanno azzerati
+            checklistMode = sessionMode.takeIf { it != "normal" && !(shipping && it == "checklist") },
             chkId         = chkId
         )
         if (response.isSuccessful) {
@@ -346,6 +391,14 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
             _lostCount.postValue(_totalExpectedLive.value ?: 0)
             _ignoredCount.postValue(0)
         }
+    }
+
+    /** Ferma la lettura e invia gli ultimi tag letti. @return false se restano tag non inviati */
+    suspend fun stopAndSync(): Boolean {
+        withContext(Dispatchers.IO) { rfidManager.stopInventory() }
+        _isScanning.value = false
+        batchJob?.cancel()
+        return flushNow()
     }
 
     /**
@@ -360,6 +413,11 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
         registraSoloExpected: Boolean = true
     ) {
         viewModelScope.launch {
+            batchJob?.cancel()
+            if (!flushNow()) {
+                _commitResult.value = Pair(false, UNSENT_MESSAGE)
+                return@launch
+            }
             try {
                 val response = apiService.commitLettureSession(
                     LettureCommitRequest(
@@ -395,5 +453,6 @@ class LettureSessionViewModel(application: Application) : AndroidViewModel(appli
 
     companion object {
         private const val TAG = "LettureSessionVM"
+        const val UNSENT_MESSAGE = "Alcuni tag letti non sono stati inviati: verifica la rete e riprova."
     }
 }

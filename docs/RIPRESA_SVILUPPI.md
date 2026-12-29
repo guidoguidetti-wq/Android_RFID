@@ -8,7 +8,8 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 | `android-app/app/build/outputs/apk/release/RFID-Reader-v3.0.0-20261227-1813-release.apk` | installata sul telefono di prova il 28/12/2026 |
 | `RFID-Reader-v3.0.0-20261228-1250-release.apk` (stessa cartella) | Dashboard compatta e funzioni per utente |
 | `RFID-Reader-v3.0.0-20261228-1558-release.apk` (stessa cartella) | come la 1250, più avvio lettura con nuovi tentativi |
-| `RFID-Reader-v3.0.0-20261228-1835-release.apk` (stessa cartella) | ultima generata: aggiunge Encoding BarCode/BarCode |
+| `RFID-Reader-v3.0.0-20261228-1835-release.apk` (stessa cartella) | aggiunge Encoding BarCode/BarCode; installata il 28/12/2026 |
+| `RFID-Reader-v3.0.0-20261229-1225-release.apk` (stessa cartella) | aggiunge Shipping, barcode dal lettore in Locate, Settings propri di Letture (richiede il backend aggiornato) |
 
 ## Da fare subito
 
@@ -70,6 +71,23 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
   per gli altri utenti va abilitata da Gestione Funzioni → Mobile; poi serve rifare il login nell'app.
 - [ ] Da provare con il lettore: lettura di un datamatrix (simbologia abilitata sullo scanner, tipo restituito).
 
+### 29/12/2026 — Shipping, Locate, Letture
+- **Shipping** (`ShippingActivity.kt`, poi `LettureSessionActivity` con extra `SHIPPING`): codice checklist digitato, da
+  fotocamera o dallo scanner del lettore, oppure No Checklist; luogo e zona di destinazione (default quelli dell'utente).
+  - Controllo per EPC se la checklist contiene EPC, altrimenti per SKU. I tag non presenti in `items` sono ignorati.
+  - Le quantità per SKU sono contate sulla sola sessione: `checklist_products` non viene né letta come contatore né modificata.
+  - Dettagli: `work_orders_raws.wor_attr1` del work order con `wo_number` = codice checklist, per SKU, un colore per valore
+    (più valori sullo stesso SKU: "BLU / ROSSO").
+  - Conferma: solo expected oppure tutti; movimento con `mov_ref` = codice checklist, `mov_notes` = "Shipping".
+  - Nuovo endpoint `GET /api/letture/shipping-checklist?code=`; parametri `shipping` (batch-scan) e `woNumber` (items).
+- **Locate**: barcode anche dallo scanner del lettore (`rfid/ReaderBarcodeInput.kt`, usato anche da Shipping):
+  a campo vuoto il grilletto legge il barcode, altrimenti i tag.
+- **Letture**: Settings con la sola potenza, valida per questa funzione. Il commit ora è in transazione e prima invia i tag
+  ancora in attesa (prima gli ultimi letti potevano andare persi).
+- Funzione `Shipping` aggiunta a `MOBILE_FUNCTIONS` di Desktop_RFID.
+- [ ] Da provare con il lettore: tutto quanto sopra.
+- [ ] Da correggere: uscendo da una schermata mentre il lettore non risponde, l'app resta bloccata 6-9 secondi.
+
 ## Regole di Encoding Write
 
 - Filtro 1, partizione dalla lunghezza di `SGTIN_AZIENDA` (6–12 cifre), seriale = ultimi 38 bit del TID:
@@ -88,7 +106,7 @@ Punto di ripartenza: branch `main`, commit `0b8e984`, backend online su Vercel
 | Lettore e scanner | `rfid/RFIDManager.kt`, `rfid/BarcodeScannerManager.kt` |
 | Impostazioni per funzione | `FunctionSettingsActivity.kt`, `utils/SettingsManager.kt` |
 | Dashboard | `DashboardActivity.kt`, `model/DashboardFunction.kt`, `adapters/DashboardAdapter.kt` |
-| Test (30) | `android-app/app/src/test/java/com/rfid/reader/` |
+| Test (33) | `android-app/app/src/test/java/com/rfid/reader/` |
 
 ## Problemi noti
 

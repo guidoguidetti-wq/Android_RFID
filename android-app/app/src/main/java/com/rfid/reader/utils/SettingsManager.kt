@@ -36,6 +36,8 @@ class SettingsManager(context: Context) {
         const val FUNCTION_TAG_INFO = "tag_info"
         const val FUNCTION_ENCODING_SCAN = "encoding_scan"
         const val FUNCTION_ENCODING_WRITE = "encoding_write"
+        const val FUNCTION_LETTURE = "letture"
+        const val FUNCTION_SHIPPING = "shipping"
         const val MIN_POWER = 10
         const val MAX_POWER = 300
         const val POWER_STEP = 5

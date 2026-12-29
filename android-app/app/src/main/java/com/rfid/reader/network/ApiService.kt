@@ -308,9 +308,13 @@ data class LettureBatchScanRequest(
     val chkId: Int? = null,
     val mode: String? = null,
     val placeId: String? = null,
-    val zoneId: String? = null
+    val zoneId: String? = null,
+    val shipping: Boolean = false
 )
 data class LettureBatchScanResponse(val success: Boolean, val processedCount: Int, val counters: InventoryCounters?)
+/** mode: "epc", "sku" oppure null se la checklist è vuota */
+data class ShippingChecklistResponse(val chk_id: Int, val chk_code: String, val mode: String?, val total_expected: Int)
+
 data class LettureCommitRequest(
     val userId: String,
     val registraTransferimento: Boolean,
@@ -332,7 +336,9 @@ data class LettureItemResponse(
     val fld01: String?,
     val fld02: String?,
     val fld03: String?,
-    val fldd01: String?
+    val fldd01: String?,
+    /** wor_attr1 del work order (solo Shipping) */
+    val attr1: String? = null
 )
 
 // Log Models
@@ -461,11 +467,17 @@ interface ApiService {
     @POST("api/letture/init")
     suspend fun initLettureSession(@Body request: LettureInitRequest): Response<LettureInitResponse>
 
+    @GET("api/letture/shipping-checklist")
+    suspend fun getShippingChecklist(@Query("code") code: String): Response<ShippingChecklistResponse>
+
     @GET("api/letture/counters")
     suspend fun getLettureCounters(@Query("userId") userId: String): Response<LettureCountersResponse>
 
     @GET("api/letture/items")
-    suspend fun getLettureItems(@Query("userId") userId: String): Response<List<LettureItemResponse>>
+    suspend fun getLettureItems(
+        @Query("userId") userId: String,
+        @Query("woNumber") woNumber: String? = null
+    ): Response<List<LettureItemResponse>>
 
     @POST("api/letture/batch-scan")
     suspend fun lettureBatchScan(@Body request: LettureBatchScanRequest): Response<LettureBatchScanResponse>

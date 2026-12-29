@@ -17,13 +17,14 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.rfid.reader.network.LettureItemResponse
 import com.rfid.reader.network.RetrofitClient
+import com.rfid.reader.utils.AttributeColors
 import kotlinx.coroutines.launch
 
 /**
  * Dettagli items della sessione Letture corrente.
  * Identica a InventoryDetailsActivity: filtri All/Expected/Unexpected/Lost,
  * tap su item → Locate (RssiMonitorActivity).
- * Riceve userId via Intent extra "USER_ID".
+ * Riceve userId via Intent extra "USER_ID"; con "WO_NUMBER" (Shipping) mostra anche attr1 del work order.
  */
 class LettureDetailsActivity : AppCompatActivity() {
 
@@ -106,9 +107,10 @@ class LettureDetailsActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                val response = apiService.getLettureItems(userId)
+                val response = apiService.getLettureItems(userId, intent.getStringExtra("WO_NUMBER"))
                 if (response.isSuccessful) {
                     allItems = response.body() ?: emptyList()
+                    adapter.attrColors = AttributeColors.assign(allItems.map { it.attr1 })
                     applyFilter(currentFilter)
                 } else {
                     tvEmpty.text = "Errore caricamento dati"
@@ -195,6 +197,7 @@ class LettureItemAdapter(
 ) : RecyclerView.Adapter<LettureItemAdapter.ViewHolder>() {
 
     private var items: List<LettureItemResponse> = emptyList()
+    var attrColors: Map<String, Int> = emptyMap()
 
     companion object {
         private val COLOR_EXPECTED   = Color.parseColor("#E8F5E9")
@@ -230,7 +233,14 @@ class LettureItemAdapter(
         private val tvEpc:       android.widget.TextView = view.findViewById(R.id.tvEpc)
         private val tvMovCount:  android.widget.TextView = view.findViewById(R.id.tvMovCount)
 
+        private val tvAttr1:     android.widget.TextView = view.findViewById(R.id.tvAttr1)
+
         fun bind(item: LettureItemResponse) {
+            val attrColor = attrColors[item.attr1]
+            tvAttr1.visibility = if (attrColor == null) View.GONE else View.VISIBLE
+            tvAttr1.text = item.attr1
+            attrColor?.let { tvAttr1.setBackgroundColor(it) }
+
             tvProductId.text = item.product_id ?: "N/A"
             tvEpc.text = "EPC: ${item.epc}"
             tvMovCount.visibility = View.GONE

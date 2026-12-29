@@ -17,6 +17,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import com.rfid.reader.utils.SettingsManager
 import com.rfid.reader.viewmodel.LettureSessionViewModel
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -26,7 +27,7 @@ import java.util.*
  * Activity di scansione RFID per la sessione Letture.
  * Supporta 3 modalità checklist (normal / SKU / EPC) identiche agli Inventari
  * ma usa inventory_items_temp anziché inventory_items.
- * Riceve i parametri di sessione da LettureActivity via Intent.
+ * Riceve i parametri di sessione da LettureActivity o ShippingActivity (extra SHIPPING) via Intent.
  */
 class LettureSessionActivity : AppCompatActivity() {
 
@@ -42,6 +43,7 @@ class LettureSessionActivity : AppCompatActivity() {
     private var riferimento:           String? = null
     private var note:                  String? = null
     private var registraSoloExpected:  Boolean = true
+    private var shipping:              Boolean = false
 
     // ── Views ───────────────────────────────────────────────────────────────
     private lateinit var tvTitle:           TextView
@@ -71,6 +73,7 @@ class LettureSessionActivity : AppCompatActivity() {
     companion object {
         private const val TAG = "LettureSession"
         private const val PERM_REQUEST = 1001
+        const val EXTRA_SHIPPING = "SHIPPING"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,6 +91,8 @@ class LettureSessionActivity : AppCompatActivity() {
         note                 = intent.getStringExtra("NOTE")
         registraSoloExpected = intent.getBooleanExtra("REGISTRA_SOLO_EXPECTED", true)
 
+        shipping             = intent.getBooleanExtra(EXTRA_SHIPPING, false)
+
         if (userId.isEmpty()) {
             Toast.makeText(this, "Errore: utente non identificato", Toast.LENGTH_SHORT).show()
             finish()
@@ -98,7 +103,7 @@ class LettureSessionActivity : AppCompatActivity() {
         setupUI()
 
         viewModel = ViewModelProvider(this)[LettureSessionViewModel::class.java]
-        viewModel.initSession(userId, checklistMode, checklistCode)
+        viewModel.initSession(userId, checklistMode, checklistCode, shipping)
 
         setupObservers()
         setupListeners()
@@ -146,8 +151,11 @@ class LettureSessionActivity : AppCompatActivity() {
         val now = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date())
         tvSessionDate.text = now
 
-        val modeLabel = when (readingMode) {
-            "transfer" -> "Trasferimento → ${destPlaceId ?: ""}/${destZoneId ?: ""}"
+        if (shipping) tvTitle.text = "Shipping"
+
+        val modeLabel = when {
+            shipping -> "${checklistCode ?: "No Checklist"} → $destPlaceId/$destZoneId"
+            readingMode == "transfer" -> "Trasferimento → ${destPlaceId ?: ""}/${destZoneId ?: ""}"
             else       -> "Sola Lettura"
         }
         tvSessionInfo.text = modeLabel
@@ -157,6 +165,8 @@ class LettureSessionActivity : AppCompatActivity() {
         viewModel.initError.observe(this) { err ->
             err?.let {
                 Toast.makeText(this, it, Toast.LENGTH_LONG).show()
+                // Senza sessione il controllo della checklist non funzionerebbe
+                if (shipping) finish()
             }
         }
 
@@ -241,17 +251,19 @@ class LettureSessionActivity : AppCompatActivity() {
         btnPlayPause.setOnClickListener { viewModel.toggleScan() }
 
         btnSettings.setOnClickListener {
-            startActivity(android.content.Intent(this, InventorySettingsActivity::class.java))
+            val function = if (shipping) SettingsManager.FUNCTION_SHIPPING else SettingsManager.FUNCTION_LETTURE
+            startActivity(FunctionSettingsActivity.intent(this, function))
         }
 
         btnDetails.setOnClickListener { openDetails() }
         btnClear.setOnClickListener { showClearDialog() }
-        btnConfirm.setOnClickListener { showConfirmDialog() }
+        btnConfirm.setOnClickListener { if (shipping) confirmShipping() else showConfirmDialog() }
     }
 
     private fun openDetails() {
         val intent = android.content.Intent(this, LettureDetailsActivity::class.java).apply {
             putExtra("USER_ID", userId)
+            if (shipping) putExtra("WO_NUMBER", checklistCode)
         }
         startActivity(intent)
     }
@@ -304,6 +316,65 @@ class LettureSessionActivity : AppCompatActivity() {
             .show()
     }
 
+    /** Ferma la lettura, poi chiede quali item spostare: gli inattesi solo se scelto esplicitamente. */
+    private fun confirmShipping() {
+        btnConfirm.isEnabled = false
+        lifecycleScope.launch {
+            val synced = viewModel.stopAndSync()
+            btnConfirm.isEnabled = true
+            if (!synced) {
+                Toast.makeText(this@LettureSessionActivity, LettureSessionViewModel.UNSENT_MESSAGE, Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val expected = viewModel.expectedCount.value ?: 0
+            val unexpected = viewModel.unexpectedCount.value ?: 0
+            val lost = viewModel.lostCount.value ?: 0
+            if (expected + unexpected == 0) {
+                Toast.makeText(this@LettureSessionActivity, "Nessun item da spostare", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+
+            val message = StringBuilder("Destinazione: $destPlaceId / $destZoneId\n\n")
+            if (checklistCode == null) message.append("Item letti: $expected")
+            else message.append("Checklist $checklistCode\nExpected: $expected\nUnexpected: $unexpected\nLost: $lost")
+
+            val dialog = AlertDialog.Builder(this@LettureSessionActivity)
+                .setTitle("Conferma Shipping")
+                .setMessage(message)
+                .setNegativeButton("Annulla", null)
+            if (expected > 0) {
+                dialog.setPositiveButton(if (unexpected > 0) "Solo expected ($expected)" else "Sposta $expected item") { _, _ ->
+                    commitShipping(onlyExpected = true)
+                }
+            }
+            if (unexpected > 0) {
+                dialog.setNeutralButton("Tutti (${expected + unexpected})") { _, _ -> commitShipping(onlyExpected = false) }
+            }
+            dialog.show()
+        }
+    }
+
+    private fun commitShipping(onlyExpected: Boolean) {
+        viewModel.commitSession(
+            registraTransferimento = true,
+            destPlaceId            = destPlaceId,
+            destZoneId             = destZoneId,
+            riferimento            = checklistCode,
+            note                   = "Shipping",
+            registraSoloExpected   = onlyExpected
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResume()
+    }
+
+    override fun onPause() {
+        viewModel.onPause()
+        super.onPause()
+    }
+
     override fun onBackPressed() {
         AlertDialog.Builder(this)
             .setTitle("Uscire dalla sessione?")
@@ -352,7 +423,8 @@ class LettureSessionActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        if (viewModel.isConnected.value == true) {
+        // In Shipping il reader resta connesso per la pagina iniziale, che lo disconnette all'uscita
+        if (!shipping && viewModel.isConnected.value == true) {
             viewModel.disconnectReader()
         }
     }

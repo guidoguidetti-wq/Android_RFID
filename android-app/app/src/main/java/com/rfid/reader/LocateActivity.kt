@@ -12,13 +12,17 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.zxing.integration.android.IntentIntegrator
 import com.rfid.reader.adapters.LocateTag
 import com.rfid.reader.adapters.LocateTagsAdapter
 import com.rfid.reader.databinding.ActivityLocateBinding
 import com.rfid.reader.viewmodel.LocateViewModel
+import kotlinx.coroutines.launch
 
 class LocateActivity : AppCompatActivity() {
 
@@ -164,6 +168,7 @@ class LocateActivity : AppCompatActivity() {
 
         viewModel.isScanning.observe(this) { scanning ->
             binding.btnPlayPause.text = if (scanning) "⏸" else "▶"
+            binding.btnReaderBarcode.isEnabled = !scanning
         }
 
         viewModel.readerStatus.observe(this) { status ->
@@ -178,6 +183,18 @@ class LocateActivity : AppCompatActivity() {
         viewModel.connectionProgress.observe(this) { isConnecting ->
             binding.progressConnection.visibility = if (isConnecting) View.VISIBLE else View.GONE
             binding.tvConnectionStatus.visibility = if (isConnecting) View.VISIBLE else View.GONE
+        }
+
+        // Scanner barcode del reader: icona visibile solo se disponibile
+        lifecycleScope.launch {
+            viewModel.barcodeInput.available.collect { binding.btnReaderBarcode.isVisible = it }
+        }
+        lifecycleScope.launch {
+            viewModel.barcodes.collect { code ->
+                binding.etProductId.setText(code, false)
+                binding.etProductId.setSelection(code.length)
+                viewModel.setTargetProduct(code)
+            }
         }
 
         // Observe product details
@@ -230,6 +247,9 @@ class LocateActivity : AppCompatActivity() {
             viewModel.clearAllTags()
         }
 
+        binding.etProductId.doAfterTextChanged { viewModel.setProductCode(it.toString()) }
+        binding.btnReaderBarcode.setOnClickListener { viewModel.barcodeInput.scan() }
+
         binding.btnScanBarcode.setOnClickListener {
             val integrator = IntentIntegrator(this)
             integrator.setCaptureActivity(PortraitCaptureActivity::class.java)
@@ -259,8 +279,14 @@ class LocateActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        viewModel.onResume()
+    }
+
     override fun onPause() {
         super.onPause()
+        viewModel.onPause()
         if (viewModel.isScanning.value == true) {
             viewModel.stopScan()
         }

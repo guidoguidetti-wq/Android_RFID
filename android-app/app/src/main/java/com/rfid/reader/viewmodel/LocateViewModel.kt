@@ -9,8 +9,11 @@ import com.rfid.reader.adapters.LocateTag
 import com.rfid.reader.network.ProductResponse
 import com.rfid.reader.network.RetrofitClient
 import com.rfid.reader.rfid.RFIDManager
+import com.rfid.reader.rfid.ReaderBarcodeInput
 import com.rfid.reader.utils.BeepHelper
 import com.rfid.reader.utils.SettingsManager
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 class LocateViewModel(application: Application) : AndroidViewModel(application) {
@@ -44,6 +47,12 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
     private val _selectedProductDetails = MutableLiveData<ProductResponse?>()
     val selectedProductDetails: LiveData<ProductResponse?> = _selectedProductDetails
 
+    /** Finché il codice prodotto è vuoto il grilletto legge il barcode, poi i tag RFID. */
+    val barcodeInput = ReaderBarcodeInput(application, viewModelScope)
+    val barcodes: Flow<String> = barcodeInput.barcodes.filter { _isScanning.value != true }
+    private var productCode = ""
+    private var inForeground = false
+
     private var targetProductId: String? = null
 
     // Set di EPC pre-caricati per il prodotto selezionato (lookup locale, no API per tag)
@@ -54,6 +63,7 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
     private val checkedTagsCache = mutableMapOf<String, Boolean>()
 
     init {
+        barcodeInput.setEnabled(true)
         observeRFIDManager()
         loadProducts()
         startRssiMonitorLoop()
@@ -128,9 +138,11 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
         // Osserva trigger
         viewModelScope.launch {
             var lastTriggerState = false
+            var pressedForBarcode = false
             rfidManager.triggerPressed.collect { pressed ->
                 android.util.Log.d(TAG, "Trigger state changed: $pressed (last: $lastTriggerState)")
-                if (lastTriggerState && !pressed) {
+                if (pressed) pressedForBarcode = barcodeInput.barcodeTrigger
+                if (lastTriggerState && !pressed && inForeground && !pressedForBarcode) {
                     android.util.Log.d(TAG, "Trigger released, toggling scan")
                     toggleScan()
                 }
@@ -202,6 +214,22 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
                 android.util.Log.d(TAG, "New matching tag found: $epc")
             }
         }
+    }
+
+    fun onResume() {
+        inForeground = true
+        barcodeInput.onResume()
+    }
+
+    fun onPause() {
+        inForeground = false
+        barcodeInput.onPause()
+    }
+
+    /** Testo corrente del campo Product ID */
+    fun setProductCode(code: String) {
+        productCode = code.trim()
+        barcodeInput.setEnabled(productCode.isEmpty())
     }
 
     fun setTargetProduct(productId: String) {
@@ -297,6 +325,7 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
 
     fun disconnectReader() {
         stopScan()
+        barcodeInput.disconnect()
         rfidManager.disconnect()
     }
 
@@ -306,6 +335,9 @@ class LocateViewModel(application: Application) : AndroidViewModel(application) 
         //     android.util.Log.w(TAG, "Cannot start scan: no target product set")
         //     return
         // }
+
+        // Avvio con il grilletto dopo aver cambiato codice prodotto
+        if (productCode.isNotEmpty() && productCode != targetProductId) setTargetProduct(productCode)
 
         viewModelScope.launch {
             rfidManager.clearTags()

@@ -203,6 +203,14 @@
             android:screenOrientation="portrait"
             android:label="Letture" />
 
+        <!-- Shipping: pagina iniziale (le letture usano LettureSessionActivity) -->
+        <activity
+            android:name=".ShippingActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="stateHidden|adjustResize"
+            android:label="Shipping" />
+
         <!-- Letture Session (scan RFID) -->
         <activity
             android:name=".LettureSessionActivity"

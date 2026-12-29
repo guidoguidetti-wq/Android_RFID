@@ -19,12 +19,15 @@ class FunctionSettingsActivity : AppCompatActivity() {
 
         val settings = SettingsManager(this)
         val function = intent.getStringExtra(EXTRA_FUNCTION) ?: SettingsManager.FUNCTION_TAG_INFO
-        val isEncoding = function != SettingsManager.FUNCTION_TAG_INFO
+        val isEncoding = function == SettingsManager.FUNCTION_ENCODING_SCAN ||
+            function == SettingsManager.FUNCTION_ENCODING_WRITE
 
         binding.btnBack.setOnClickListener { finish() }
         binding.tvTitle.text = when (function) {
             SettingsManager.FUNCTION_ENCODING_SCAN -> "Encoding Scan Settings"
             SettingsManager.FUNCTION_ENCODING_WRITE -> "Encoding Write Settings"
+            SettingsManager.FUNCTION_LETTURE -> "Letture Settings"
+            SettingsManager.FUNCTION_SHIPPING -> "Shipping Settings"
             else -> "Tag Info Settings"
         }
 

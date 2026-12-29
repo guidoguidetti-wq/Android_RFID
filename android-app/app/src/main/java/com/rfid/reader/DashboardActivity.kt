@@ -65,6 +65,7 @@ class DashboardActivity : AppCompatActivity() {
                 DashboardFunction.INVENTORY -> Intent(this, InventoryListActivity::class.java)
                 DashboardFunction.SETTINGS -> Intent(this, SettingsActivity::class.java)
                 DashboardFunction.LETTURE -> Intent(this, LettureActivity::class.java)
+                DashboardFunction.SHIPPING -> Intent(this, ShippingActivity::class.java)
                 DashboardFunction.ENCODING_SCAN -> EncodingScanActivity.intent(this, writeMode = false)
                 DashboardFunction.ENCODING_WRITE -> EncodingScanActivity.intent(this, writeMode = true)
                 DashboardFunction.ENCODING_BARCODE -> Intent(this, EncodingBarcodeActivity::class.java)

@@ -58,6 +58,43 @@ exports.initSession = async (req, res) => {
 };
 
 /**
+ * GET /api/letture/shipping-checklist?code=xxx
+ * Checklist per la funzione Shipping: controllo per EPC se contiene EPC, altrimenti per SKU.
+ * mode è null se la checklist è vuota.
+ */
+exports.getShippingChecklist = async (req, res) => {
+  try {
+    const code = (req.query.code || '').trim();
+    if (!code) return res.status(400).json({ error: 'code required' });
+
+    const result = await pool.query(
+      `SELECT c.chk_id, c.chk_code,
+              (SELECT COUNT(*) FROM checklist_items WHERE ckp_chl_id = c.chk_id) AS epc_count,
+              (SELECT COALESCE(SUM(ckp_qta), 0) FROM checklist_products WHERE ckp_chl_id = c.chk_id) AS sku_qta
+       FROM checklist c
+       WHERE UPPER(c.chk_code) = UPPER($1)
+       ORDER BY (c.chk_code = $1) DESC
+       LIMIT 1`,
+      [code]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: `Checklist '${code}' non trovata` });
+
+    const row = result.rows[0];
+    const epcCount = parseInt(row.epc_count) || 0;
+    const skuQta = parseInt(row.sku_qta) || 0;
+    res.json({
+      chk_id: row.chk_id,
+      chk_code: row.chk_code,
+      mode: epcCount > 0 ? 'epc' : skuQta > 0 ? 'sku' : null,
+      total_expected: epcCount > 0 ? epcCount : skuQta
+    });
+  } catch (error) {
+    console.error('Error getting shipping checklist:', error);
+    res.status(500).json({ error: 'Failed to get checklist', details: error.message });
+  }
+};
+
+/**
  * GET /api/letture/counters?userId=xxx
  * Contatori correnti della sessione temp dell'utente.
  */
@@ -92,10 +129,12 @@ exports.getCounters = async (req, res) => {
  * POST /api/letture/batch-scan
  * Processa un batch di EPCs nella sessione temp.
  * Stessa logica di inventories/batch-scan ma usa inventory_items_temp con int_id (userId).
+ * shipping=true: gli EPC non presenti in items sono ignorati e le quantità per SKU sono contate
+ * sulla sola sessione, senza leggere né modificare i contatori di checklist_products.
  */
 exports.batchScan = async (req, res) => {
   try {
-    const { userId, epcs, checklistMode, chkId, mode, placeId, zoneId } = req.body;
+    const { userId, epcs, checklistMode, chkId, mode, placeId, zoneId, shipping } = req.body;
 
     if (!userId || !epcs || !Array.isArray(epcs) || epcs.length === 0) {
       return res.status(400).json({ error: 'userId and epcs array required' });
@@ -154,8 +193,11 @@ exports.batchScan = async (req, res) => {
 
     if (isChecklistSKU && chkId) {
       const products = await pool.query(
-        `SELECT ckp_product_id, ckp_qta, COALESCE(ckp_qta_exp, 0) as ckp_qta_exp
-         FROM checklist_products WHERE ckp_chl_id = $1`,
+        shipping
+          ? `SELECT ckp_product_id, SUM(ckp_qta) AS ckp_qta, 0 AS ckp_qta_exp
+             FROM checklist_products WHERE ckp_chl_id = $1 GROUP BY ckp_product_id`
+          : `SELECT ckp_product_id, ckp_qta, COALESCE(ckp_qta_exp, 0) as ckp_qta_exp
+             FROM checklist_products WHERE ckp_chl_id = $1`,
         [chkId]
       );
       checklistProductsMap = new Map();
@@ -163,6 +205,17 @@ exports.batchScan = async (req, res) => {
         ckp_qta:     parseInt(p.ckp_qta)     || 0,
         ckp_qta_exp: parseInt(p.ckp_qta_exp) || 0
       }));
+      if (shipping) {
+        const inSession = await pool.query(
+          `SELECT i.item_product_id, COUNT(*) AS n
+           FROM inventory_items_temp t JOIN items i ON i.item_id = t.int_epc
+           WHERE t.int_id = $1 AND t.inv_expected = true
+           GROUP BY i.item_product_id`,
+          [userId]
+        );
+        const counts = new Map(inSession.rows.map(r => [String(r.item_product_id), parseInt(r.n)]));
+        checklistProductsMap.forEach((p, productId) => { p.ckp_qta_exp = counts.get(productId) || 0; });
+      }
     } else if (isChecklistEPC && chkId) {
       const chkItems = await pool.query(
         `SELECT ckp_epc_id FROM checklist_items WHERE ckp_chl_id = $1`,
@@ -184,7 +237,9 @@ exports.batchScan = async (req, res) => {
       let status  = null;
       let shouldAdd = true;
 
-      if (isNormal) {
+      if (shipping && !itemData) {
+        shouldAdd = !isLostUpd; // ignorato: non è un item da spostare (se atteso resta "lost")
+      } else if (isNormal) {
         if (mode === 'mode_b') {
           status = 'expected';
         } else if (mode === 'mode_a') {
@@ -246,7 +301,7 @@ exports.batchScan = async (req, res) => {
     }
 
     // 7. Aggiorna counter checklist SKU
-    if (isChecklistSKU && chkId) {
+    if (isChecklistSKU && chkId && !shipping) {
       for (const [productId, inc] of chkIncrements) {
         if (inc.expected > 0) {
           await pool.query(
@@ -299,12 +354,13 @@ exports.batchScan = async (req, res) => {
 };
 
 /**
- * GET /api/letture/items?userId=xxx
+ * GET /api/letture/items?userId=xxx[&woNumber=xxx]
  * Restituisce gli EPCs della sessione temp con status e info prodotto.
+ * Con woNumber aggiunge attr1: i valori di wor_attr1 delle righe del work order con lo SKU dell'item.
  */
 exports.getItems = async (req, res) => {
   try {
-    const { userId } = req.query;
+    const { userId, woNumber } = req.query;
     if (!userId) return res.status(400).json({ error: 'userId required' });
 
     const result = await pool.query(
@@ -314,13 +370,19 @@ exports.getItems = async (req, res) => {
          t.inv_unexpected,
          t.inv_lost,
          i.item_product_id AS product_id,
-         p.fld01, p.fld02, p.fld03, p.fldd01
+         p.fld01, p.fld02, p.fld03, p.fldd01${woNumber ? ', wo.attr1' : ''}
        FROM "inventory_items_temp" t
        LEFT JOIN items    i ON t.int_epc = i.item_id
        LEFT JOIN products p ON i.item_product_id = p.product_id
+       ${woNumber ? `LEFT JOIN (
+         SELECT r.wor_sku, string_agg(DISTINCT TRIM(r.wor_attr1), ' / ') AS attr1
+         FROM work_orders w JOIN work_orders_raws r ON r.wor_wo_id = w.wo_id
+         WHERE w.wo_number = $2 AND TRIM(r.wor_attr1) <> ''
+         GROUP BY r.wor_sku
+       ) wo ON wo.wor_sku = i.item_product_id` : ''}
        WHERE t.int_id = $1
        ORDER BY t.inv_lost DESC, t.inv_unexpected DESC, t.int_epc`,
-      [userId]
+      woNumber ? [userId, woNumber] : [userId]
     );
 
     res.json(result.rows);
@@ -380,6 +442,7 @@ exports.clearSession = async (req, res) => {
  * Poi pulisce inventory_items_temp per l'utente.
  */
 exports.commitSession = async (req, res) => {
+  let client;
   try {
     const {
       userId,
@@ -413,11 +476,15 @@ exports.commitSession = async (req, res) => {
       epcsQuery  = `SELECT int_epc FROM "inventory_items_temp" WHERE int_id = $1 AND inv_lost = false`;
       epcsParams = [userId];
     }
-    const epcsRes = await pool.query(epcsQuery, epcsParams);
+    // Transazione: movimenti, posizione degli item e chiusura della sessione insieme o niente
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const epcsRes = await client.query(epcsQuery, epcsParams);
     const epcs = epcsRes.rows.map(r => r.int_epc);
 
     if (epcs.length === 0) {
-      await pool.query('DELETE FROM "inventory_items_temp" WHERE int_id = $1', [userId]);
+      await client.query('DELETE FROM "inventory_items_temp" WHERE int_id = $1', [userId]);
+      await client.query('COMMIT');
       return res.json({ success: true, processedCount: 0, message: 'Nessun tag da confermare' });
     }
 
@@ -433,13 +500,13 @@ exports.commitSession = async (req, res) => {
       const movParams = epcs.flatMap(epc => [
         epc, destPlaceId, destZoneId, now, userId, reader, riferimento || null, note || null
       ]);
-      await pool.query(
+      await client.query(
         `INSERT INTO movements
            (mov_epc, mov_dest_place, mov_dest_zone, mov_timestamp, mov_user, mov_reader, mov_ref, mov_notes)
          VALUES ${movVals}`,
         movParams
       );
-      await pool.query(
+      await client.query(
         `UPDATE items SET place_last = $1, zone_last = $2, date_lastseen = $3
          WHERE item_id = ANY($4)`,
         [destPlaceId, destZoneId, now, epcs]
@@ -451,24 +518,28 @@ exports.commitSession = async (req, res) => {
         return `($${b+1}, $${b+2}, $${b+3}, $${b+4}, $${b+5})`;
       }).join(', ');
       const movParams = epcs.flatMap(epc => [epc, now, userId, reader, note || null]);
-      await pool.query(
+      await client.query(
         `INSERT INTO movements (mov_epc, mov_timestamp, mov_user, mov_reader, mov_notes)
          VALUES ${movVals}`,
         movParams
       );
-      await pool.query(
+      await client.query(
         `UPDATE items SET date_lastseen = $1 WHERE item_id = ANY($2)`,
         [now, epcs]
       );
     }
 
     // Pulisce sessione temp
-    await pool.query('DELETE FROM "inventory_items_temp" WHERE int_id = $1', [userId]);
+    await client.query('DELETE FROM "inventory_items_temp" WHERE int_id = $1', [userId]);
+    await client.query('COMMIT');
 
     console.log(`Letture commit: userId=${userId}, ${epcs.length} EPCs, transfer=${registraTransferimento}, soloExpected=${registraSoloExpected}`);
     res.json({ success: true, processedCount: epcs.length });
   } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Error in letture commit:', error);
     res.status(500).json({ error: 'Failed to commit session', details: error.message });
+  } finally {
+    if (client) client.release();
   }
 };

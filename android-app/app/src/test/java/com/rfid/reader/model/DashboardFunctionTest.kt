@@ -25,7 +25,7 @@ class DashboardFunctionTest {
     @Test
     fun `le etichette coincidono con quelle inserite in functions`() {
         assertEquals(
-            setOf("Locate Tag", "Tag Info", "Inventario", "Letture", "Encoding Scan", "Encoding Write",
+            setOf("Locate Tag", "Tag Info", "Inventario", "Letture", "Shipping", "Encoding Scan", "Encoding Write",
                 "Encoding BarCode/BarCode", "Settings"),
             DashboardFunction.values().map { it.label }.toSet()
         )

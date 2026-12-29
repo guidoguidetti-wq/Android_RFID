@@ -10,6 +10,7 @@ enum class DashboardFunction(val label: String, val icon: String) {
     INVENTORY("Inventario", "☑"),
     SETTINGS("Settings", "⚙"),
     LETTURE("Letture", "🔄"),
+    SHIPPING("Shipping", "🚚"),
     ENCODING_SCAN("Encoding Scan", "🏷"),
     ENCODING_WRITE("Encoding Write", "✍"),
     ENCODING_BARCODE("Encoding BarCode/BarCode", "🔳");
